@@ -30,7 +30,7 @@ buy-brake/
 ### ① リポジトリを clone
 
 ```bash
-git clone <リポジトリURL>
+git clone gh repo clone ms-engineer-bc25-09/buy-brake-team-c
 cd buy-brake
 ② 環境変数ファイルを作成
 cp .env.example .env
