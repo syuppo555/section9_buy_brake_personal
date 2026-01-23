@@ -1,0 +1,18 @@
+[tool.ruff]
+# 1行の最大文字数（Black互換）
+line-length = 88
+
+# Python バージョン
+target-version = "py311"
+
+[tool.ruff.lint]
+# 最低限のおすすめルールセット
+select = ["E", "F", "I"]
+
+# E: pycodestyle errors
+# F: pyflakes
+# I: import sort (isort相当)
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
