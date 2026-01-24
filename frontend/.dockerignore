@@ -1,0 +1,14 @@
+# dependencies
+node_modules
+
+# Next.js build artifacts
+.next
+out
+
+# Git
+.git
+.gitignore
+
+# Environment variables
+.env
+.env.*
