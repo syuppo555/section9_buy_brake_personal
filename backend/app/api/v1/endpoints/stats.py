@@ -9,5 +9,5 @@ def get_stats_summary():  # SQL draft: docs/stats_sql_draft.md を参照
         deleted_count=0,
         deleted_amount_total=0,
         saved_total_yen=0,
-        piggybank_tier="seed",
+        piggybank_tier="black",
     )
