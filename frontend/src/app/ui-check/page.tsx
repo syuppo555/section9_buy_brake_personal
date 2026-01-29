@@ -1,6 +1,8 @@
 // app/ui-check/page.tsx
 "use client";
 
+import { useState } from "react";
+
 import AppFrame from "@/components/ui/AppFrame";
 import BottomTab from "@/components/ui/BottomTab";
 import BottomTabItem from "@/components/ui/BottomTabItem";
@@ -12,6 +14,14 @@ import SelectInput from "@/components/ui/SelectInput";
 import TextInput from "@/components/ui/TextInput";
 
 export default function UiCheckPage() {
+  // TextInput 用 state
+  const [email, setEmail] = useState("");
+
+  // SelectInput 用 state
+  const [waitTime, setWaitTime] = useState("12h");
+
+  // BottomTab 用 state（UI確認用）
+  const [activeTab, setActiveTab] = useState<"home" | "keep" | "setting">("home");
   return (
     <AppFrame>
       {/* 全体を縦Flexにする */}
@@ -25,12 +35,19 @@ export default function UiCheckPage() {
           </Card>
 
           <Card>
-            <TextInput label="メールアドレス" placeholder="example@mail.com" />
+            <TextInput
+              label="メールアドレス"
+              placeholder="example@mail.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
           </Card>
 
           <Card>
             <SelectInput
               label="待機時間"
+              value={waitTime}
+              onChange={(e) => setWaitTime(e.target.value)}
               options={[
                 { label: "12時間", value: "12h" },
                 { label: "24時間", value: "24h" },
@@ -40,16 +57,45 @@ export default function UiCheckPage() {
           </Card>
 
           <div className="space-y-2">
-            <PrimaryButton>決定</PrimaryButton>
-            <OutlineButton>キャンセル</OutlineButton>
+            <PrimaryButton
+              onClick={() => {
+                alert(`email=${email}, waitTime=${waitTime}`);
+              }}
+            >
+              決定
+            </PrimaryButton>
+
+            <OutlineButton
+              onClick={() => {
+                setEmail("");
+                setWaitTime("12h");
+              }}
+            >
+              キャンセル
+            </OutlineButton>
           </div>
         </div>
 
         {/* 常に最下部 */}
         <BottomTab>
-          <BottomTabItem icon={<span>🏠</span>} label="Home" active />
-          <BottomTabItem icon={<span>❤️</span>} label="Keep" />
-          <BottomTabItem icon={<span>⚙️</span>} label="Setting" />
+          <BottomTabItem
+            icon={<span>🏠</span>}
+            label="Home"
+            active={activeTab === "home"}
+            onClick={() => setActiveTab("home")}
+          />
+          <BottomTabItem
+            icon={<span>❤️</span>}
+            label="Keep"
+            active={activeTab === "keep"}
+            onClick={() => setActiveTab("keep")}
+          />
+          <BottomTabItem
+            icon={<span>⚙️</span>}
+            label="Setting"
+            active={activeTab === "setting"}
+            onClick={() => setActiveTab("setting")}
+          />
         </BottomTab>
       </div>
     </AppFrame>

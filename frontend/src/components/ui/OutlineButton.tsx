@@ -3,17 +3,27 @@
 /**
  * OutlineButton
  * 「戻る」「キャンセル」など補助的なボタン
+ * 【設計方針】
+ * - 押下可否（disabled）は画面側で制御する
+ * - ボタン自身は見た目とクリックイベントのみ担当
  */
 type Props = {
-  children: React.ReactNode;
-  onClick?: () => void;
+  children: React.ReactNode; // ボタン内に表示する内容
+  onClick?: () => void; // クリック時の処理
+  disabled?: boolean; // 押下不可状態（送信中など）
 };
 
-export default function OutlineButton({ children, onClick }: Props) {
+export default function OutlineButton({ children, onClick, disabled = false }: Props) {
   return (
     <button
       onClick={onClick}
-      className="w-full rounded-xl py-2 border border-purple-300 text-purple-600 font-semibold active:scale-95 transition"
+      disabled={disabled}
+      className={`
+        w-full rounded-xl py-2 font-semibold
+        border border-purple-300 text-purple-600
+        transition
+        ${disabled ? "opacity-50 cursor-not-allowed" : "active:scale-95 hover:bg-purple-50"}
+      `}
     >
       {children}
     </button>
