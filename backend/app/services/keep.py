@@ -101,3 +101,22 @@ class KeepService:
         )
 
         return keep
+    
+    # ==============================
+    # 期限・残り時間ロジック（表示用）
+    # ==============================
+    @staticmethod
+    def calculate_expiration(keep: Keep) -> tuple[bool, int]:
+            """
+            keep の期限状態を計算する（表示用）
+            """
+            now = datetime.now(timezone.utc)
+
+            if now >= keep.keep_until:
+                return True, 0
+            
+            remaining_seconds = int(
+                (keep.keep_until - now).total_seconds()
+            )
+
+            return False, remaining_seconds
