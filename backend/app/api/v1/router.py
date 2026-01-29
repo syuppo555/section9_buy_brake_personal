@@ -32,7 +32,6 @@ api_router.include_router(users.router, prefix="/users", tags=["Users"])
 # api_router.include_router(keeps.router, prefix="/keeps", tags=["Keeps"])
 # api_router.include_router(llm.router, prefix="/llm", tags=["LLM"])
 
-# NOTE: Temporary wiring on this branch for local verification.
-# Main may already include stats router after feat/outcome-stats-sql merge.
+
 api_router.include_router(stats.router, prefix="/stats", tags=["Stats"])
 # api_router.include_router(billing.router, prefix="/billing", tags=["Billing"])
