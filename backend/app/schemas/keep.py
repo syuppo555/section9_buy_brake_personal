@@ -4,9 +4,13 @@ from typing import Any
 
 
 class CreateKeepRequest(BaseModel):
+    source: str = Field(..., description="商品提供元（rakuten等）")
+    external_product_id: str = Field(..., description="外部商品ID")
+    product_name: str = Field(..., description="商品名")
+    price_yen: int = Field(..., ge=0, description="価格（円）")
+    product_url: str = Field(..., description="商品ページURL")
     reason: str = Field(..., description="キープ理由")
-    keep_duration_hours: int = Field(..., gr=0, description="待機時間（時間）")
-    product_snapshot: dict[str, Any] = Field(..., description="商品情報のスナップショット")
+    keep_duration_hours: int = Field(..., gt=0, description="待機時間（時間）")
 
 
 class KeepResponse(BaseModel):
