@@ -1,3 +1,4 @@
+# backend/app/schemas/stats.py
 from pydantic import BaseModel, Field
 
 
