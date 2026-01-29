@@ -15,7 +15,7 @@ type Props = {
 
 export default function PageHeader({ title, rightSlot }: Props) {
   return (
-    <header className="px-s pt-6 pb-4 bg-gradient-to-r from-purple-500 to-blue-500 text-white">
+    <header className="px-4 pt-6 pb-4 bg-gradient-to-r from-purple-500 to-blue-500 text-white">
       <div className="flex items-center justify-between">
         {/* ページタイトル */}
         <h1 className="text-lg font semibold">{title}</h1>

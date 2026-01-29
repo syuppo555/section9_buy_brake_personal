@@ -12,22 +12,32 @@ class KeepRepository:
         self,
         *,
         user_id: str,
-        reason: str,
+        source: str,
+        external_product_id: str,
         status: str,
+        keep_started_at: datetime,
         keep_until: datetime,
-        product_snapshot: dict,
+        product_name: str,
+        price_yen: int,
+        product_url: str,
+        reason: str,
     ) -> Keep:
         """
-        Keep をDBに保存する（判断はしない）
+        Keep をDBに保存する（DB操作のみ）
         """
 
 
         keep = Keep(
             user_id=user_id,
-            reason=reason,
+            source=source,
+            external_product_id=external_product_id,
             status=status,
+            keep_started_at=keep_started_at,
             keep_until=keep_until,
-            product_snapshot=product_snapshot,
+            product_name=product_name,
+            price_yen=price_yen,
+            product_url=product_url,
+            reason=reason,
         )
 
         self.db.add(keep)

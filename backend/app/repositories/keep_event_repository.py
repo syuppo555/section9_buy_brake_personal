@@ -12,22 +12,22 @@ class KeepEventRepository:
         self.db = db
 
     def create(
-        self,
         *,
         keep_id: str,
+        user_id: str,
         event_type: str,
-        occurred_at: datetime,
-        payload: dict[str, Any] | None = None,
+        created_at: datetime,
+        payload: dict | None = None,
     ) -> KeepEvent:
         """
-        keep_event をDBに保存する。
-        判断・バリデーションは行わない。
+        keep_event をDBに保存する（DB操作のみ）
         """
 
         event = KeepEvent(
             keep_id=keep_id,
+            user_id=user_id,
             event_type=event_type,
-            occurred_at=occurred_at,
+            created_at=created_at,
             payload=payload,
         )
         
