@@ -34,18 +34,12 @@ keep に関するすべての挙動・制御は、必ずこの Service 層で決
 """
 
 from datetime import datetime, timedelta, timezone
-from app.models.keep import Keep
-from app.models.keep_event import KeepEvent
-from app.repositories.keep_repository import KeepRepository
-from app.repositories.keeo_event_repository import KeepEventRepository
+
 from app.core.exceptions import KeepValidationError
+from app.models.keep import Keep
 
 class KeepService:
-    def __init__(
-            self,
-            keep_repo: KeepRepository,
-            keep_event_repo: KeepEventRepository,
-    ):
+    def __init__(self, keep_repo, keep_event_repo):
             self.keep_repo = keep_repo
             self.keep_event_repo = keep_event_repo
 
@@ -53,51 +47,56 @@ class KeepService:
             self,
             *,
             user_id: str,
-            reason:str,
+            source: str,
+            external_product_id: str,
+            product_name: str,
+            price_yen: int,
+            product_url: str,
+            reason: str,
             keep_duration_hours: int,
-            product_snapshot: dict,
     ) -> Keep:
         """
-        keep を新規作成する。
-
-        Rules:
-        - reason は必須
-        - keep_until = now + keep_duration_hour
-        - 初期 status = keeping
-        - keep_event(created) を必ず作成
+        keep を新規作成する（DB設計変更対応版）
         """
         
-        # --- validation ---
+        # --- validation（Serviceの責務） ---
         if not reason or not reason.strip():
             raise KeepValidationError("reason is required")
         
         if keep_duration_hours <= 0:
             raise KeepValidationError("keep_duration_hours must be positive")
         
-        if not product_snapshot:
-            raise KeepValidationError("product_snapshot is required")
+        if not source or not external_product_id:
+            raise KeepValidationError("product identity is required")
+
         
         # --- time calculation ---
         now = datetime.now(timezone.utc)
+        keep_started_at = now
         keep_until = now + timedelta(hours=keep_duration_hours)
 
         # --- create keep ---
         keep = self.keep_repo.create(
             user_id=user_id,
-            reason=reason,
+            source=source,
+            external_product_id=external_product_id,
             status="keeping",
+            keep_started_at=keep_started_at,
             keep_until=keep_until,
-            product_snapshot=product_snapshot,
+            product_name=product_name,
+            price_yen=price_yen,
+            product_url=product_url,
+            reason=reason,
         )
 
-        # --- create event ---
+        # --- event logging ---
         self.keep_event_repo.create(
             keep_id=keep_id,
             event_type="created",
-            occurred_at=now,
+            created_at=now,
             payload={
-                "reason": reason,
-                "keep_duration_hours": keep_duration_hours,
+            "reason": reason,
+            "keep_duration_hours": keep_duration_hours,
     },
         )
 
