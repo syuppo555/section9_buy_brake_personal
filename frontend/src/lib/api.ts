@@ -1,0 +1,97 @@
+// frontend/src/lib/api.ts
+import { env } from "@/lib/env";
+
+type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+
+type ApiOptions = {
+  headers?: Record<string, string>;
+  // 例: next: { revalidate: 0 } などを使いたい場合に備えて拡張枠
+  fetchOptions?: Omit<RequestInit, "method" | "headers" | "body">;
+};
+
+export class ApiError extends Error {
+  status: number;
+  data: any;
+
+  constructor(message: string, status: number, data: any) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.data = data;
+  }
+}
+
+// baseURL は env 側に寄せる（例: NEXT_PUBLIC_API_BASE_URL）
+function buildUrl(path: string) {
+  const base = env.API_BASE_URL.replace(/\/$/, "");
+  const p = path.startsWith("/") ? path : `/${path}`;
+  return `${base}${p}`;
+}
+
+async function request<T>(
+  method: HttpMethod,
+  path: string,
+  body?: unknown,
+  options?: ApiOptions
+): Promise<T> {
+  const url = buildUrl(path);
+
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    ...(options?.headers ?? {}),
+  };
+
+  const res = await fetch(url, {
+    method,
+    headers,
+    body: body == null ? undefined : JSON.stringify(body),
+    ...options?.fetchOptions,
+  });
+
+  // 204 No Content 対応
+  if (res.status === 204) {
+    return undefined as T;
+  }
+
+  // JSON 以外が返る場合にも備える
+  const text = await res.text();
+  const data = text ? safeJsonParse(text) : null;
+
+  if (!res.ok) {
+    const message =
+      (data && (data.detail || data.message)) ||
+      `API request failed: ${method} ${path} (${res.status})`;
+    throw new ApiError(message, res.status, data);
+  }
+
+  return data as T;
+}
+
+function safeJsonParse(text: string) {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return { raw: text };
+  }
+}
+
+// 使いやすい薄いラッパー
+export function apiGet<T>(path: string, options?: ApiOptions) {
+  return request<T>("GET", path, undefined, options);
+}
+
+export function apiPost<T>(path: string, body: unknown, options?: ApiOptions) {
+  return request<T>("POST", path, body, options);
+}
+
+export function apiPut<T>(path: string, body: unknown, options?: ApiOptions) {
+  return request<T>("PUT", path, body, options);
+}
+
+export function apiPatch<T>(path: string, body: unknown, options?: ApiOptions) {
+  return request<T>("PATCH", path, body, options);
+}
+
+export function apiDelete<T>(path: string, options?: ApiOptions) {
+  return request<T>("DELETE", path, undefined, options);
+}
