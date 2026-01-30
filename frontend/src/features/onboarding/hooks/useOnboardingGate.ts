@@ -7,68 +7,64 @@ import { useRouter, usePathname } from "next/navigation";
 import { useAuth } from "@/auth/useAuth";
 import { getMe } from "@/features/onboarding/api/users";
 
+type Me = { addiction_level: number | null };
+
 type GateState =
   | { status: "checking" }
-  | { status: "ready"; me: { addiction_level: number | null } }
+  | { status: "ready"; me: Me }
   | { status: "error"; message: string };
 
 type Options = {
-  // 診断へ飛ばす先（ルーティングはあなたの構成に合わせて変更してOK）
-  assessmentPath?: string;
-  // メイン機能への着地先
-  mainPath?: string;
-  // ログイン画面
-  loginPath?: string;
+  assessmentPath?: string; // 例: /onboarding/assessment
+  mainPath?: string; // 例: /search（※ Route Group はURLに出ない）
+  loginPath?: string; // 例: /login
 };
 
-/**
- * Onboarding の入口で呼び出すと、
- * - ログイン状態確認
- * - users/me 取得
- * - addiction_level null 判定
- * - 正しい画面へ router.replace で誘導
- */
+function toMessage(e: unknown): string {
+  if (e instanceof Error) return e.message;
+  if (typeof e === "string") return e;
+  return "オンボーディング判定に失敗しました";
+}
+
 export function useOnboardingGate(opts?: Options) {
   const router = useRouter();
-  const pathname = usePathname();
+  const pathname = usePathname(); // 例: "/login" "/onboarding" "/search"
 
-  const assessmentPath = opts?.assessmentPath ?? "/(auth)/onboarding/assessment";
-  const mainPath = opts?.mainPath ?? "/(main)/search";
-  const loginPath = opts?.loginPath ?? "/(auth)/login";
+  const assessmentPath = opts?.assessmentPath ?? "/onboarding/assessment";
+  const mainPath = opts?.mainPath ?? "/search"; // ★ "/(main)/search" はNG
+  const loginPath = opts?.loginPath ?? "/login";
 
   const { user, getIdToken } = useAuth();
-
   const [state, setState] = useState<GateState>({ status: "checking" });
 
   useEffect(() => {
     let cancelled = false;
 
     const run = async () => {
-      // 1) 未ログイン → login
+      // pathname が取れない瞬間があっても壊れないように
+      const current = pathname ?? "";
+
+      // 1) 未ログイン → /login へ
       if (!user) {
-        // いまが login 以外なら login へ
-        if (pathname !== loginPath) router.replace(loginPath);
+        if (current !== loginPath) router.replace(loginPath);
         if (!cancelled) setState({ status: "checking" });
         return;
       }
 
       // 2) ログイン済み → users/me
       try {
-        const token = await getIdToken();
+        const token = await getIdToken(); // default forceRefresh=false
         const me = await getMe(token);
 
         if (cancelled) return;
         setState({ status: "ready", me });
 
-        // 3) 初回判定：addiction_level null なら診断へ、それ以外はメインへ
-        if (me.addiction_level == null) {
-          if (pathname !== assessmentPath) router.replace(assessmentPath);
-        } else {
-          if (pathname !== mainPath) router.replace(mainPath);
-        }
-      } catch (e: any) {
+        // 3) addiction_level null なら診断へ、それ以外はメインへ
+        const target = me.addiction_level == null ? assessmentPath : mainPath;
+        if (current !== target) router.replace(target);
+      } catch (e: unknown) {
         if (cancelled) return;
-        setState({ status: "error", message: e?.message ?? "オンボーディング判定に失敗しました" });
+        setState({ status: "error", message: toMessage(e) });
       }
     };
 
@@ -76,7 +72,6 @@ export function useOnboardingGate(opts?: Options) {
     return () => {
       cancelled = true;
     };
-    // user / pathname が変わったら再判定
   }, [user, pathname, router, getIdToken, assessmentPath, mainPath, loginPath]);
 
   return state;
