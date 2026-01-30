@@ -25,7 +25,7 @@ function toErrorMessage(err: unknown, fallback: string) {
 
 export default function LoginPage() {
   const router = useRouter();
-  const { signInWithEmail, signInWithGoogle } = useAuth();
+  const { user, signInWithEmail, signInWithGoogle } = useAuth();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -65,7 +65,15 @@ export default function LoginPage() {
 
   return (
     <div className="h-full">
+      <div className="p-2 text-xs text-gray-500">
+        debug: href={typeof window !== "undefined" ? window.location.href : "ssr"}
+      </div>
+
       <PageHeader title="ログイン" />
+
+      <p className="text-xs text-gray-500">
+        current user: {user ? (user.email ?? user.uid) : "(null)"}
+      </p>
 
       <div className="p-5 space-y-4">
         <Card>

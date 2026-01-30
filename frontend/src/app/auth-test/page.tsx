@@ -1,100 +1,130 @@
+// frontend/src/app/auth-test/page.tsx
 "use client";
 
 import { useState } from "react";
-import { initializeApp, getApps } from "firebase/app";
-import {
-  getAuth,
-  createUserWithEmailAndPassword,
-  signInWithEmailAndPassword,
-  signOut,
-} from "firebase/auth";
+import { useAuth } from "@/auth/useAuth";
 
-const firebaseConfig = {
-  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY!,
-  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN!,
-  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID!,
-  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID!,
-};
+type MeResponse = unknown;
 
-const app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
-const auth = getAuth(app);
+const API_BASE =
+  process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, "") ?? "http://localhost:8000";
 
 export default function AuthTestPage() {
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [log, setLog] = useState<string>("");
+  const { user, initializing, getIdToken } = useAuth();
 
-  const append = (msg: string) => setLog((prev) => `${msg}\n${prev}`);
+  const [tokenHead, setTokenHead] = useState<string>("");
+  const [me, setMe] = useState<MeResponse>(null);
+  const [status, setStatus] = useState<number | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const onSignUp = async () => {
-    setLog("");
+  const onFetchMe = async () => {
+    setError(null);
+    setLoading(true);
+    setMe(null);
+    setStatus(null);
+
     try {
-      const cred = await createUserWithEmailAndPassword(auth, email, password);
-      append(`✅ SignUp OK uid=${cred.user.uid}`);
-      const token = await cred.user.getIdToken();
-      append(`🔑 idToken(first 20 chars)=${token.slice(0, 20)}...`);
-    } catch (e: any) {
-      append(`❌ SignUp NG: ${e.code ?? ""} ${e.message ?? String(e)}`);
-    }
-  };
+      const token = await getIdToken(false);
+      setTokenHead(token.slice(0, 24) + "...");
 
-  const onSignIn = async () => {
-    setLog("");
-    try {
-      const cred = await signInWithEmailAndPassword(auth, email, password);
-      append(`✅ SignIn OK uid=${cred.user.uid}`);
-      const token = await cred.user.getIdToken();
-      append(`🔑 idToken(first 20 chars)=${token.slice(0, 20)}...`);
-    } catch (e: any) {
-      append(`❌ SignIn NG: ${e.code ?? ""} ${e.message ?? String(e)}`);
-    }
-  };
+      const res = await fetch(`${API_BASE}/api/v1/users/me`, {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: "application/json",
+        },
+      });
 
-  const onSignOut = async () => {
-    await signOut(auth);
-    append("👋 Signed out");
+      setStatus(res.status);
+
+      const text = await res.text();
+      // JSON ならパース、無理なら文字列のまま表示
+      try {
+        setMe(JSON.parse(text));
+      } catch {
+        setMe(text);
+      }
+
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : "Unknown error";
+      setError(msg);
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
-    <div style={{ padding: 24, maxWidth: 520 }}>
-      <h1 style={{ fontSize: 22, fontWeight: 700 }}>Firebase Auth Test</h1>
+    <div style={{ padding: 16, maxWidth: 900 }}>
+      <h1 style={{ fontSize: 18, fontWeight: 700 }}>Auth /users/me 疎通確認</h1>
+
+      {initializing ? (
+        <p>Auth initializing...</p>
+      ) : user ? (
+        <div style={{ marginTop: 8 }}>
+          <div>✅ logged in as: {user.email ?? user.uid}</div>
+        </div>
+      ) : (
+        <div style={{ marginTop: 8 }}>
+          <div>⚠️ not logged in（先に /login でログインしてください）</div>
+        </div>
+      )}
+
+      <div style={{ marginTop: 8, fontSize: 12, color: "#666" }}>
+        disabled reason:{" "}
+        {loading ? "loading" : initializing ? "initializing" : !user ? "not logged in" : "none"}
+      </div>
 
       <div style={{ marginTop: 16 }}>
-        <label>Email</label>
-        <input
-          style={{ width: "100%", padding: 8, border: "1px solid #ccc" }}
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          placeholder="test@example.com"
-        />
-      </div>
-
-      <div style={{ marginTop: 12 }}>
-        <label>Password</label>
-        <input
-          type="password"
-          style={{ width: "100%", padding: 8, border: "1px solid #ccc" }}
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          placeholder="8文字以上推奨"
-        />
-      </div>
-
-      <div style={{ display: "flex", gap: 8, marginTop: 16 }}>
-        <button onClick={onSignUp} style={{ padding: "8px 12px" }}>
-          Sign Up
-        </button>
-        <button onClick={onSignIn} style={{ padding: "8px 12px" }}>
-          Sign In
-        </button>
-        <button onClick={onSignOut} style={{ padding: "8px 12px" }}>
-          Sign Out
+        <button
+          onClick={onFetchMe}
+          disabled={loading || initializing || !user}
+          style={{
+            padding: "8px 12px",
+            border: "1px solid #ccc",
+            borderRadius: 8,
+            cursor: loading || !user ? "not-allowed" : "pointer",
+          }}
+        >
+          {loading ? "呼び出し中..." : "GET /api/v1/users/me を叩く"}
         </button>
       </div>
 
-      <pre style={{ marginTop: 16, background: "#f6f6f6", padding: 12 }}>
-        {log}
+      {tokenHead && (
+        <div style={{ marginTop: 12, fontSize: 12 }}>
+          <div>idToken (head): {tokenHead}</div>
+        </div>
+      )}
+
+      {status !== null && (
+        <div style={{ marginTop: 12 }}>
+          <div>HTTP Status: {status}</div>
+        </div>
+      )}
+
+      {error && <div style={{ marginTop: 12, color: "crimson" }}>Error: {error}</div>}
+
+      <pre
+        style={{
+          marginTop: 12,
+          padding: 12,
+          background: "#f6f6f6",
+          borderRadius: 8,
+          overflowX: "auto",
+          fontSize: 12,
+        }}
+      >
+        {me === null
+          ? "(response will appear here)"
+          : typeof me === "string"
+            ? me
+            : JSON.stringify(me, null, 2)}
       </pre>
+
+      <p style={{ marginTop: 12, fontSize: 12, color: "#666" }}>API_BASE: {API_BASE}</p>
     </div>
   );
 }

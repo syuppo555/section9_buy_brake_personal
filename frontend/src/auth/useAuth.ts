@@ -67,6 +67,6 @@ export function useAuth(): UseAuthResult {
       signOut,
       getIdToken,
     }),
-    [user, initializing, signInWithEmail, signInWithGoogle, signOut, getIdToken]
+    [user, initializing, signInWithEmail, signInWithGoogle, signOut, getIdToken],
   );
 }
