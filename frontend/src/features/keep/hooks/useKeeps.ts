@@ -7,7 +7,7 @@ export type Keep = {
   price_yen: number;
   status: string;
   is_expired: boolean;
-  remaining_second: number;
+  remaining_seconds: number;
 };
 
 export function useKeeps() {
