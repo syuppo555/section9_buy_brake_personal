@@ -90,15 +90,19 @@ class KeepService:
         )
 
         # --- event logging ---
+        # keep を作成した瞬間の行動ログを1件残す
         self.keep_event_repo.create(
+            user_id=user_id,          # ← ★追加（必須）
             keep_id=keep.id,
             event_type="created",
-            created_at=now,
             payload={
-            "reason": reason,
-            "keep_duration_hours": keep_duration_hours,
-    },
+                "reason": reason,
+                "keep_duration_hours": keep_duration_hours,
+            },
+            # created_at は渡さない
+            # → DB の server_default=now() が自動で入る
         )
+
 
         return keep
     
