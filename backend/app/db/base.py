@@ -1,12 +1,8 @@
 # backend/app/db/base.py
 # Alembic が autogenerate でテーブルを作れるようにするための土台
+# ✅ ここは「Baseをもってくる」＋「モデルを読み込む」だけにする
 
-from sqlalchemy.orm import DeclarativeBase
-
-
-class Base(DeclarativeBase):
-    pass
-
+from app.db.base_class import Base  # ✅ Base定義は別ファイルから読む
 
 # ✅ ここが重要：モデルを読み込んで metadata に登録する（副作用import）
 # Base を作った "あと" に import するのがポイント（循環importを防ぐ）
