@@ -1,16 +1,16 @@
 #backend/app/api/v1/endpoints/keeps.py
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
+from typing import List
 
-from app.api.v1.schemas.keep import CreateKeepRequest, KeepResponse
+from app.schemas.keep import CreateKeepRequest, KeepResponse
 from app.core.exceptions import KeepValidationError
-from app.dependencies.auth import get_current_user
-from app.dependencies.db import get_db
+from app.api.deps import get_current_user, get_db
 from app.repositories.keep_repository import KeepRepository
 from app.repositories.keep_event_repository import KeepEventRepository
 from app.services.keep import KeepService
-router = APIRouter(prefix="/keeps", tags=["keeps"])
 
+router = APIRouter()
 @router.post(
     "",
     response_model=KeepResponse,
@@ -31,7 +31,7 @@ def create_keep(
     )
 
     try:
-        keep = keep.service.create_keep(
+        keep = keep_service.create_keep(
             user_id=current_user.id,
             source=request.source,
             external_product_id=request.external_product_id,
@@ -41,10 +41,26 @@ def create_keep(
             reason=request.reason,
             keep_duration_hours=request.keep_duration_hours,
         )
-    except KeepValidationError as E:
+    except KeepValidationError as e:
         raise HTTPException(
-            staticmethod_code=status.Http_400_BAD_REQUEST,
+            status_code=status.Http_400_BAD_REQUEST,
             detail=str(e),
         )
     
     return keep
+
+@router.get("",response_model=list[dict],
+)
+def get_keeps(
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),
+):
+    """
+    ログインユーザーの keeps 一覧を取得する
+    """
+    keep_service = KeepService(
+        keep_repo=KeepRepository(db),
+        keep_event_repo=KeepEventRepository(db),
+    )
+
+    return keep_service.list_keeps(user_id=current_user.id)
