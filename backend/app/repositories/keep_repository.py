@@ -45,3 +45,14 @@ class KeepRepository:
         self.db.refresh(keep)
 
         return keep
+    
+    def list_by_user(self, *, user_id: str) -> list[Keep]:
+        """
+        指定ユーザーの keeps 一覧を取得する（DB操作のみ）
+        """
+        return (
+            self.db.query(Keep)
+            .filter(Keep.user_id == user_id)
+            .order_by(Keep.created_at.desc())
+            .all
+        )

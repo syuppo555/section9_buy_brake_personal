@@ -4,7 +4,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from app.models.keep_event import KeepEvent
+from app.models.keep_events import KeepEvent
 
 
 class KeepEventRepository:

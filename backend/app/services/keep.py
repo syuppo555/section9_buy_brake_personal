@@ -40,20 +40,20 @@ from app.models.keep import Keep
 
 class KeepService:
     def __init__(self, keep_repo, keep_event_repo):
-            self.keep_repo = keep_repo
-            self.keep_event_repo = keep_event_repo
+        self.keep_repo = keep_repo
+        self.keep_event_repo = keep_event_repo
 
     def create_keep(
-            self,
-            *,
-            user_id: str,
-            source: str,
-            external_product_id: str,
-            product_name: str,
-            price_yen: int,
-            product_url: str,
-            reason: str,
-            keep_duration_hours: int,
+        self,
+        *,
+        user_id: str,
+        source: str,
+        external_product_id: str,
+        product_name: str,
+        price_yen: int,
+        product_url: str,
+        reason: str,
+        keep_duration_hours: int,
     ) -> Keep:
         """
         keep を新規作成する（DB設計変更対応版）
@@ -91,7 +91,7 @@ class KeepService:
 
         # --- event logging ---
         self.keep_event_repo.create(
-            keep_id=keep_id,
+            keep_id=keep.id,
             event_type="created",
             created_at=now,
             payload={
@@ -107,16 +107,42 @@ class KeepService:
     # ==============================
     @staticmethod
     def calculate_expiration(keep: Keep) -> tuple[bool, int]:
-            """
-            keep の期限状態を計算する（表示用）
-            """
-            now = datetime.now(timezone.utc)
+        """
+        keep の期限状態を計算する（表示用）
+        """
+        now = datetime.now(timezone.utc)
 
-            if now >= keep.keep_until:
-                return True, 0
+        if now >= keep.keep_until:
+            return True, 0
             
-            remaining_seconds = int(
-                (keep.keep_until - now).total_seconds()
-            )
+        remaining_seconds = int(
+            (keep.keep_until - now).total_seconds()
+        )
 
-            return False, remaining_seconds
+        return False, remaining_seconds
+    
+    # ==============================
+    # 一覧取得（GET /keeps 用）
+    # ==============================
+    def list_keeps(self, *, user_id: str) -> list[dict]:
+        """
+        ユーザーの keeps 一覧を取得する（表示用）
+        """
+        keeps = self.keep_repo.list_by_user(user_id=user_id)
+
+        result = []
+        for keep in keeps:
+            is_expired, remaining_seconds = self.calculate_expiration(keep)
+
+            result.append({
+                "id": keep.id,
+                "status": keep.status,
+                "product_name": keep.product_name,
+                "price_yen": keep.price_yen,
+                "product_url": keep.product_url,
+                "keep_until": keep.keep_until,
+                "is_expired": is_expired,
+                "remaining_seconds": remaining_seconds,
+            })
+
+        return result
