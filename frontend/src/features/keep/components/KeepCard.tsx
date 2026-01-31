@@ -1,6 +1,7 @@
 // frontend/src/features/keep/components/KeepCard.tsx
 import Card from "@/components/ui/Card";
 import { Keep } from "../hooks/useKeeps";
+import KeepTimer from "./KeepTimer";
 
 type Props = {
   keep: Keep;
@@ -14,12 +15,23 @@ type Props = {
 export function KeepCard({ keep }: Props) {
   return (
     <Card>
-      <div className="flex flex-col gap-1">
-        <span className="text-xs text-gray-500">キープ中</span>
+      <div className="flex gap-3">
+        {/* 画像 */}
+        <img
+          src="/placeholder.png"
+          alt={keep.product_name}
+          className="h-20 w-20 rounded-md object-cover"
+        />
+        {/* 情報 */}
+        <div className="flex flex-col gap-1">
+          <span className="text-xs text-gray-500">キープ中</span>
 
-        <span className="text-base font-semibold">{keep.product_name}</span>
+          <span className="text-base font-semibold">{keep.product_name}</span>
 
-        <span className="text-sm text-gray-700">¥{keep.price_yen.toLocaleString()}</span>
+          <span className="text-sm text-gray-700">¥{keep.price_yen.toLocaleString()}</span>
+
+          <KeepTimer remainingSeconds={keep.remaining_seconds} />
+        </div>
       </div>
     </Card>
   );
