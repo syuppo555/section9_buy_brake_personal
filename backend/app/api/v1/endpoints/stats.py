@@ -45,26 +45,25 @@ def get_stats_summary(
         row = (
             db.query(
                 func.count(Keep.id).label("deleted_count"),
-                func.coalesce(func.sum(Keep.price_yen), 0).label("deleted_amount_total"),
+                func.coalesce(func.sum(Keep.price_yen), 0).label("deleted_amount_yen"),
             )
             .filter(Keep.deleted_at.isnot(None))
             .one()
         )
 
         deleted_count = int(row.deleted_count or 0)
-        deleted_amount_total = int(row.deleted_amount_total or 0)
+        deleted_amount_yen = int(row.deleted_amount_yen or 0)
 
     except (ProgrammingError, ModuleNotFoundError):
         # keeps テーブル未作成などの安全フォールバック
         deleted_count = 0
-        deleted_amount_total = 0
+        deleted_amount_yen = 0
 
     piggybank_tier = judge_tier(deleted_count)
 
     return StatsSummaryResponse(
         deleted_count=deleted_count,
-        deleted_amount_total=deleted_amount_total,
-        saved_total_yen=deleted_amount_total,
+        deleted_amount_yen=deleted_amount_yen,
         piggybank_tier=piggybank_tier,
     )
 
@@ -96,7 +95,7 @@ def get_stats_weekly(db: Session = Depends(get_db)):
     try:
         from app.models.keep import Keep  # ←遅延 import
 
-        day_bucket = func.date_trunc("day", Keep.deleted_at).label("day")
+        day_bucket = func.date_trunc("day", func.timezone("Asia/Tokyo", Keep.deleted_at)).label("day")
 
         rows = (
             db.query(
