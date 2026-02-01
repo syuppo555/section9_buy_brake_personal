@@ -1,0 +1,655 @@
+openapi: 3.0.3
+info:
+  title: "Buy Brake API"
+  version: "1.0.0"
+  description: |
+    Buy Brake（衝動買い抑制アプリ）のバックエンドAPI（/api/v1）。
+    - **Auth**: Firebase ID Token をBackendで検証。
+    - **DB**: hours・status名など、提供されたテーブル設計に準拠。
+    - **Keep Logic**: keep_until = 開始時刻 + keep_duration_hours。
+    - **External**: 楽天/Amazon等のEC検索、Stripe決済、OpenAI連携。
+
+servers:
+  - url: "http://localhost:8000"
+    description: "Local Development Server"
+
+tags:
+  - name: "Health"
+    description: "サーバーの稼働状態確認"
+  - name: "Me"
+    description: "ユーザー自身のプロフィール・設定情報の管理（Firebase UIDに紐づくデータ）"
+  - name: "Assessments"
+    description: "依存症診断の送信と、判定結果（レベル・推奨時間）の取得"
+  - name: "Products"
+    description: "楽天API等を利用したEC商品の横断検索・詳細取得"
+  - name: "Keeps"
+    description: "商品のキープ（一時保存）、期限判定、購入意思、リリース（断念）の管理"
+  - name: "LLM"
+    description: "OpenAIを利用した、ユーザーへの問いかけ文・ねぎらい文の生成"
+  - name: "Stats"
+    description: "貯金箱の累計額、週次推移、ユーザーランクなどの統計データ"
+  - name: "Billing"
+    description: "Stripeを利用したサブスクリプション決済、ステータス管理、Webhook処理"
+
+paths:
+  /health:
+    get:
+      tags: ["Health"]
+      summary: "ヘルスチェック"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: ["status"]
+                properties:
+                  status:
+                    type: string
+                    example: "ok"
+
+  /api/v1/me:
+    get:
+      tags: ["Me"]
+      summary: "自分の設定取得"
+      security:
+        - FirebaseBearer: []
+      responses:
+        "200":
+          description: "成功"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MeResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+    patch:
+      tags: ["Me"]
+      summary: "自分の設定更新"
+      description: "keep_duration_hours などの設定値を更新します。"
+      security:
+        - FirebaseBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MePatchRequest"
+      responses:
+        "200":
+          description: "更新成功"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MeResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/assessments:
+    post:
+      tags: ["Assessments"]
+      summary: "依存症診断の送信"
+      description: "回答データを送信し、スコア計算、依存レベル判定、推奨キープ時間を返します。"
+      security:
+        - FirebaseBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssessmentCreateRequest"
+      responses:
+        "200":
+          description: "判定結果"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssessmentCreateResponse"
+
+  /api/v1/products/search:
+    get:
+      tags: ["Products"]
+      summary: "EC横断検索"
+      security:
+        - FirebaseBearer: []
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+          description: "検索キーワード"
+      responses:
+        "200":
+          description: "検索結果一覧"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductSearchResponse"
+
+  /api/v1/products/{external_product_id}:
+    get:
+      tags: ["Products"]
+      summary: "商品詳細取得"
+      security:
+        - FirebaseBearer: []
+      parameters:
+        - $ref: "#/components/parameters/ExternalProductId"
+      responses:
+        "200":
+          description: "詳細データ"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductDetail"
+
+  /api/v1/keeps:
+    post:
+      tags: ["Keeps"]
+      summary: "キープの作成"
+      description: "商品をキープ状態にします。keep_until を自動計算し、reason（購入理由）を保存します。"
+      security:
+        - FirebaseBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/KeepCreateRequest"
+      responses:
+        "201":
+          description: "キープ成功"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Keep"
+
+    get:
+      tags: ["Keeps"]
+      summary: "キープ一覧取得"
+      security:
+        - FirebaseBearer: []
+      parameters:
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/KeepStatus"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KeepListResponse"
+
+  /api/v1/keeps/{id}:
+    delete:
+      tags: ["Keeps"]
+      summary: "キープのリリース（断念）"
+      description: "status を deleted に変更し、deleted_at を記録します。これは「衝動買いを耐えた」成功体験としてカウントされます。"
+      security:
+        - FirebaseBearer: []
+      parameters:
+        - $ref: "#/components/parameters/KeepId"
+      responses:
+        "204":
+          description: "削除成功"
+
+  /api/v1/keeps/{id}/purchase-intent:
+    post:
+      tags: ["Keeps"]
+      summary: "購入意思の表明"
+      description: "期限到達後に「それでも買いたい」と判断した場合に呼び出します。"
+      security:
+        - FirebaseBearer: []
+      parameters:
+        - $ref: "#/components/parameters/KeepId"
+      responses:
+        "200":
+          description: "ステータス更新成功"
+        "403":
+          description: "期限未到達のためロック中"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LockedResponse"
+
+  /api/v1/keeps/{id}/redirected:
+    post:
+      tags: ["Keeps"]
+      summary: "外部サイト遷移ログ"
+      description: "実際に購入ボタンを押してECサイトへ飛んだことを記録します。"
+      security:
+        - FirebaseBearer: []
+      parameters:
+        - $ref: "#/components/parameters/KeepId"
+      responses:
+        "200":
+          description: "更新成功"
+
+  /api/v1/llm/confirm:
+    post:
+      tags: ["LLM"]
+      summary: "問いかけ文生成"
+      security:
+        - FirebaseBearer: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LlmConfirmRequest"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LlmMessageResponse"
+
+  /api/v1/llm/encourage:
+    post:
+      tags: ["LLM"]
+      summary: "ねぎらい文生成"
+      security:
+        - FirebaseBearer: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LlmEncourageRequest"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LlmMessageResponse"
+
+  /api/v1/stats/summary:
+    get:
+      tags: ["Stats"]
+      summary: "成果サマリー"
+      security:
+        - FirebaseBearer: []
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatsSummaryResponse"
+
+  /api/v1/stats/weekly:
+    get:
+      tags: ["Stats"]
+      summary: "週次データ取得"
+      security:
+        - FirebaseBearer: []
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatsWeeklyResponse"
+
+  /api/v1/billing/checkout-session:
+    post:
+      tags: ["Billing"]
+      summary: "Stripeセッション作成"
+      security:
+        - FirebaseBearer: []
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateCheckoutSessionResponse"
+
+  /api/v1/billing/status:
+    get:
+      tags: ["Billing"]
+      summary: "課金状態確認"
+      security:
+        - FirebaseBearer: []
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BillingStatusResponse"
+
+  /api/v1/billing/webhook:
+    post:
+      tags: ["Billing"]
+      summary: "Stripe Webhook"
+      responses:
+        "200":
+          description: "Received"
+
+components:
+  securitySchemes:
+    FirebaseBearer:
+      type: "http"
+      scheme: "bearer"
+      bearerFormat: "JWT"
+      description: "Firebase ID Token を Authorization ヘッダーにセットしてください。"
+
+  parameters:
+    KeepId:
+      name: "id"
+      in: "path"
+      required: true
+      schema:
+        type: string
+        format: uuid
+      description: "keeps.id"
+
+    ExternalProductId:
+      name: "external_product_id"
+      in: "path"
+      required: true
+      schema:
+        type: string
+      description: "楽天 itemCode 等、各ECサイト側の商品識別ID"
+
+  responses:
+    Unauthorized:
+      description: "認証エラー。トークンが無効または未設定。"
+    NotFound:
+      description: "データが見つかりません。"
+
+  schemas:
+    AddictionLevel:
+      type: integer
+      enum: [1, 2, 3]
+      description: "ユーザーの買い物依存度レベル (1:低, 2:中, 3:高)"
+
+    PlanStatus:
+      type: string
+      enum: ["free", "paid"]
+      description: "現在のプラン。paid の場合のみキープ時間の短縮変更などが可能。"
+
+    KeepDurationHours:
+      type: integer
+      enum: [24, 72, 192, 336]
+      description: "キープ時間（時間単位）。24, 72(3日), 192(8日), 336(14日) から選択。"
+
+    MeResponse:
+      type: object
+      required:
+        [
+          "id",
+          "firebase_uid",
+          "email",
+          "addiction_level",
+          "keep_duration_hours",
+          "plan_status",
+        ]
+      properties:
+        id: { type: string, format: uuid }
+        firebase_uid: { type: string }
+        email: { type: string, format: email }
+        addiction_level: { $ref: "#/components/schemas/AddictionLevel" }
+        keep_duration_hours: { $ref: "#/components/schemas/KeepDurationHours" }
+        recommended_keep_duration_hours:
+          { $ref: "#/components/schemas/KeepDurationHours" }
+        plan_status: { $ref: "#/components/schemas/PlanStatus" }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    MePatchRequest:
+      type: object
+      properties:
+        keep_duration_hours: { $ref: "#/components/schemas/KeepDurationHours" }
+
+    AssessmentCreateRequest:
+      type: object
+      required: ["answers"]
+      properties:
+        answers:
+          {
+            type: object,
+            description: "診断テストの回答データ（JSON形式）",
+            additionalProperties: true,
+          }
+
+    AssessmentCreateResponse:
+      type: object
+      required: ["score", "level", "recommended_keep_duration_hours"]
+      properties:
+        score: { type: integer, example: 15 }
+        level: { $ref: "#/components/schemas/AddictionLevel" }
+        recommended_keep_duration_hours:
+          { $ref: "#/components/schemas/KeepDurationHours" }
+
+    ProductSearchResponse:
+      type: object
+      required: ["items", "page", "pageSize", "total"]
+      properties:
+        items:
+          {
+            type: array,
+            items: { $ref: "#/components/schemas/ProductSummary" },
+          }
+        page: { type: integer }
+        pageSize: { type: integer }
+        total: { type: integer }
+
+    ProductSummary:
+      type: object
+      required:
+        [
+          "source",
+          "external_product_id",
+          "product_name",
+          "price_yen",
+          "product_url",
+        ]
+      properties:
+        source:
+          {
+            type: string,
+            example: "rakuten",
+            description: "情報の出所（rakuten, amazon, yahoo等）",
+          }
+        external_product_id: { type: string, description: "各サイト固有ID" }
+        product_name: { type: string }
+        price_yen: { type: integer }
+        product_url: { type: string, format: uri }
+        image_url: { type: string, format: uri, nullable: true }
+        shop_name: { type: string, nullable: true }
+        point_rate: { type: integer, nullable: true }
+        review_average: { type: number, nullable: true }
+        review_count: { type: integer, nullable: true }
+
+    ProductDetail:
+      type: object
+      required:
+        [
+          "source",
+          "external_product_id",
+          "product_name",
+          "price_yen",
+          "product_url",
+        ]
+      properties:
+        source: { type: string }
+        external_product_id: { type: string }
+        product_name: { type: string }
+        price_yen: { type: integer }
+        product_url: { type: string, format: uri }
+        image_urls: { type: array, items: { type: string, format: uri } }
+        shop_name: { type: string, nullable: true }
+        description: { type: string, nullable: true }
+
+    KeepStatus:
+      type: string
+      enum: ["keeping", "deleted", "purchase_intent", "redirected"]
+      description: |
+        - keeping: ロック中（キープ開始直後）
+        - deleted: 耐えられた（ユーザーがリリースを選択）
+        - purchase_intent: 期限後に購入したいと意思表示
+        - redirected: 実際にECサイトへ飛んだ（購入完了見込み）
+
+    KeepCreateRequest:
+      type: object
+      required: ["product_snapshot"]
+      properties:
+        keep_duration_hours: { $ref: "#/components/schemas/KeepDurationHours" }
+        reason:
+          {
+            type: string,
+            description: "ユーザーが入力した「なぜ買いたいか」の理由",
+          }
+        product_snapshot: { $ref: "#/components/schemas/KeepProductSnapshot" }
+
+    KeepProductSnapshot:
+      type: object
+      required:
+        [
+          "source",
+          "external_product_id",
+          "product_name",
+          "price_yen",
+          "product_url",
+        ]
+      properties:
+        source: { type: string }
+        external_product_id: { type: string }
+        product_name: { type: string }
+        price_yen: { type: integer }
+        product_url: { type: string, format: uri }
+        image_url: { type: string, nullable: true }
+        shop_name: { type: string, nullable: true }
+        snapshot:
+          {
+            type: object,
+            nullable: true,
+            description: "APIから取得した生の情報をそのまま保存する用",
+            additionalProperties: true,
+          }
+
+    Keep:
+      type: object
+      required:
+        [
+          "id",
+          "user_id",
+          "status",
+          "keep_started_at",
+          "keep_until",
+          "product_name",
+          "price_yen",
+        ]
+      properties:
+        id: { type: string, format: uuid }
+        user_id: { type: string, format: uuid }
+        source:
+          {
+            type: string,
+            description: "情報の出所（rakuten, amazon, yahoo等）",
+          }
+        external_product_id: { type: string }
+        reason: { type: string, description: "ユーザーが入力した購入理由" }
+        status: { $ref: "#/components/schemas/KeepStatus" }
+        keep_started_at: { type: string, format: date-time }
+        keep_until: { type: string, format: date-time }
+        deleted_at: { type: string, format: date-time, nullable: true }
+        purchase_intent_at: { type: string, format: date-time, nullable: true }
+        redirected_at: { type: string, format: date-time, nullable: true }
+        product_name: { type: string }
+        price_yen: { type: integer }
+        product_url: { type: string, format: uri }
+        image_url: { type: string, nullable: true }
+        shop_name: { type: string, nullable: true }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    KeepListResponse:
+      type: object
+      required: ["keeps"]
+      properties:
+        keeps: { type: array, items: { $ref: "#/components/schemas/Keep" } }
+
+    LockedResponse:
+      type: object
+      required: ["message", "keep_until"]
+      properties:
+        message: { type: string, example: "まだキープ期間中です。" }
+        keep_until: { type: string, format: date-time }
+
+    LlmConfirmRequest:
+      type: object
+      required: ["keep_id", "stage"]
+      properties:
+        keep_id: { type: string, format: uuid }
+        stage:
+          {
+            type: integer,
+            enum: [1, 2],
+            description: "1: 最初、2: 期限後の最終確認",
+          }
+
+    LlmEncourageRequest:
+      type: object
+      required: ["keep_id"]
+      properties:
+        keep_id: { type: string, format: uuid }
+
+    LlmMessageResponse:
+      type: object
+      required: ["message"]
+      properties:
+        message: { type: string, description: "AIが生成したテキストメッセージ" }
+
+    PiggybankTier:
+      type: string
+      enum: ["black", "pink", "silver", "gold"]
+      description: "貯金総額などに応じたユーザーランク（貯金箱の見た目）"
+
+    StatsSummaryResponse:
+      type: object
+      required: ["deleted_count", "deleted_amount_yen", "piggybank_tier"]
+      properties:
+        deleted_count:
+          { type: integer, description: "購入を断念して節約に成功した累計件数" }
+        deleted_amount_yen:
+          { type: integer, description: "節約に成功した累計金額" }
+        piggybank_tier: { $ref: "#/components/schemas/PiggybankTier" }
+
+    StatsWeeklyResponse:
+      type: object
+      required: ["weeks"]
+      properties:
+        weeks:
+          type: array
+          items:
+            type: object
+            required:
+              [
+                "week_start",
+                "keep_count",
+                "deleted_count",
+                "deleted_amount_yen",
+              ]
+            properties:
+              week_start: { type: string, format: date }
+              keep_count: { type: integer }
+              deleted_count: { type: integer }
+              deleted_amount_yen: { type: integer }
+
+    CreateCheckoutSessionResponse:
+      type: object
+      required: ["checkout_url"]
+      properties:
+        checkout_url:
+          {
+            type: string,
+            format: uri,
+            description: "Stripe CheckoutページのURL",
+          }
+
+    BillingStatusResponse:
+      type: object
+      required: ["plan_status"]
+      properties:
+        plan_status: { $ref: "#/components/schemas/PlanStatus" }
+        current_period_end: { type: string, format: date-time, nullable: true }
