@@ -3,6 +3,8 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError  # ✅ 🍇追加
 from typing import List  # 未使用なら消してOK
+from uuid import UUID
+
 
 from app.schemas.keep import CreateKeepRequest, KeepResponse
 from app.core.exceptions import KeepValidationError
@@ -91,3 +93,41 @@ def get_keeps(
     )
 
     return keep_service.list_keeps(user_id=current_user.id)
+
+# ==============================
+# DELETE /api/v1/keeps/{id}
+# ==============================
+@router.delete(
+    "/{keep?id}",
+    status_code=status.HTTP_200_OK,
+)
+def delete_keep(
+    keep_id: UUID,
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),
+):
+    """
+    keep を論理削除する
+    """
+
+    keep_service = KeepService(
+        keep_repo=KeepRepository(db),
+        keep_event_repo=KeepEventRepository(db),
+    )
+
+    try:
+        keep_service.delete_keep(
+            keep_id=str(keep_id),
+            user_id=current_user.id,
+        )
+
+        return {
+            "id": str(keep_id),
+            "status": "deleted",
+        }
+
+    except KeepValidationError as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(e),
+        )
