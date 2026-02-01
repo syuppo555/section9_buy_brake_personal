@@ -1,38 +1,38 @@
-#backend/app/repositories/keep_event_repository.py
-from datetime import datetime
-from typing import Any
+# backend/app/repositories/keep_event_repository.py
+"""
+KeepEventRepository
+- keep_events テーブルに行動ログを保存する
+"""
 
+from typing import Any
 from sqlalchemy.orm import Session
 
-from app.models.keep_events import KeepEvent
+from app.models.keep_event import KeepEvent
 
 
 class KeepEventRepository:
     def __init__(self, db: Session):
         self.db = db
 
-    def create(
-        *,
-        keep_id: str,
-        user_id: str,
-        event_type: str,
-        created_at: datetime,
-        payload: dict | None = None,
-    ) -> KeepEvent:
+    def create(self, **kwargs: Any) -> KeepEvent:
         """
-        keep_event をDBに保存する（DB操作のみ）
-        """
+        KeepEvent を1件作成する
 
-        event = KeepEvent(
-            keep_id=keep_id,
-            user_id=user_id,
-            event_type=event_type,
-            created_at=created_at,
-            payload=payload,
-        )
-        
-        self.db.add(event)
+        受け取る想定：
+        - user_id
+        - keep_id
+        - event_type
+        - payload
+        - created_at（あってもOK、無くてもDBが自動で入れる）
+        """
+        keep_event = KeepEvent()
+
+        # モデルに存在するカラムだけを安全にセット
+        for key, value in kwargs.items():
+            if hasattr(keep_event, key):
+                setattr(keep_event, key, value)
+
+        self.db.add(keep_event)
         self.db.commit()
-        self.db.refresh(event)
-
-        return event
+        self.db.refresh(keep_event)
+        return keep_event
