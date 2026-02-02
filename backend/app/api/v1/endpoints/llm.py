@@ -16,6 +16,13 @@ router = APIRouter()
         "- stats は将来の文面分岐のため任意で受け取れる形"
     ),
 )
+
+# NOTE:
+# - stageごとの文言は将来 dict に切り出す予定
+# - stats.piggybank_tier を使った文面分岐は後続タスク
+# TODO:
+# - OpenAI API を使った動的メッセージ生成に置き換える
+
 def post_llm_confirm(payload: LlmConfirmRequest, db: Session = Depends(get_db)):
     if payload.stage == 1:
         msg = "この商品、本当に今必要？一度だけ理由を確認してみよう。"
