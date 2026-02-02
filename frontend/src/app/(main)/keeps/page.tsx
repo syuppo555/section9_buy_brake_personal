@@ -1,3 +1,5 @@
+//frontend/src/app/(main)/keeps/page.tsx
+
 "use client";
 
 import AppFrame from "@/components/ui/AppFrame";
@@ -6,7 +8,7 @@ import KeepList from "@/features/keep/components/KeepList";
 import { useKeeps } from "@/features/keep/hooks/useKeeps";
 
 export default function KeeosPage() {
-  const { keeps, loading } = useKeeps();
+  const { keeps, loading, deleteKeep } = useKeeps();
 
   return (
     <AppFrame>
@@ -16,7 +18,7 @@ export default function KeeosPage() {
         {loading ? (
           <p className="text-sm text-gray-500">読み込み中...</p>
         ) : (
-          <KeepList keeps={keeps} />
+          <KeepList keeps={keeps} onDelete={deleteKeep} />
         )}
       </div>
     </AppFrame>

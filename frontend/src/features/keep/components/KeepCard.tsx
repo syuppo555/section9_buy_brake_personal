@@ -1,10 +1,12 @@
 // frontend/src/features/keep/components/KeepCard.tsx
 import Card from "@/components/ui/Card";
+import OutlineButton from "@/components/ui/OutlineButton";
 import { Keep } from "../hooks/useKeeps";
 import KeepTimer from "./KeepTimer";
 
 type Props = {
   keep: Keep;
+  onDelete: (id: string) => void;
 };
 
 /**
@@ -12,7 +14,7 @@ type Props = {
  * - 共通UI: Card を使用
  */
 
-export function KeepCard({ keep }: Props) {
+export function KeepCard({ keep, onDelete }: Props) {
   return (
     <Card>
       <div className="flex gap-3">
@@ -31,6 +33,17 @@ export function KeepCard({ keep }: Props) {
           <span className="text-sm text-gray-700">¥{keep.price_yen.toLocaleString()}</span>
 
           <KeepTimer remainingSeconds={keep.remaining_seconds} />
+
+          {/* リリースボタン */}
+          <div className="mt-2">
+            <OutlineButton
+              onClick={() => {
+                onDelete(keep.id);
+              }}
+            >
+              リリース
+            </OutlineButton>
+          </div>
         </div>
       </div>
     </Card>
