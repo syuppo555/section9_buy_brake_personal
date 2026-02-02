@@ -98,7 +98,7 @@ def get_keeps(
 # DELETE /api/v1/keeps/{id}
 # ==============================
 @router.delete(
-    "/{keep?id}",
+    "/{keep_id}",
     status_code=status.HTTP_200_OK,
 )
 def delete_keep(

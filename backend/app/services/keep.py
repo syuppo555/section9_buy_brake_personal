@@ -109,7 +109,7 @@ class KeepService:
     # ==============================
     # 削除（DELETE /keeps/{id} 用）
     # ==============================
-    def delete_kepp(
+    def delete_keep(
             self, 
             *,
             keep_id: str,
