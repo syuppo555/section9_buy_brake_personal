@@ -1,3 +1,5 @@
+# backend/app/schemas/llm.py
+
 from pydantic import BaseModel
 from typing import Optional, Literal
 from uuid import UUID
@@ -14,5 +16,10 @@ class LlmConfirmRequest(BaseModel):
     stage: Literal[1, 2]
     stats: Optional[StatsSnapshot] = None
 
+class LlmEncourageRequest(BaseModel):
+    keep_id: UUID
+    stats: Optional[StatsSnapshot] = None
+    
 class LlmMessageResponse(BaseModel):
     message: str
+
