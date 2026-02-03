@@ -1,7 +1,10 @@
-#backend/app/api/v1/endpoints/keeps.py
+# backend/app/api/v1/endpoints/keeps.py
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
-from typing import List
+from sqlalchemy.exc import IntegrityError  # ✅ 🍇追加
+from typing import List  # 未使用なら消してOK
+from uuid import UUID
+
 
 from app.schemas.keep import CreateKeepRequest, KeepResponse
 from app.core.exceptions import KeepValidationError
@@ -11,6 +14,7 @@ from app.repositories.keep_event_repository import KeepEventRepository
 from app.services.keep import KeepService
 
 router = APIRouter()
+
 @router.post(
     "",
     response_model=KeepResponse,
@@ -22,8 +26,17 @@ def create_keep(
     current_user=Depends(get_current_user),
 ):
     """
-    キープを作成するAPI（DB設計変更対応）
+    キープを作成するAPI（最小実装）
+    - バリデーションNG: 400
+    - keeping重複（partial unique）: 409
     """
+
+    # ✅ ここを追加：Noneなら 500 じゃなく 401 にする（原因が見えやすい）
+    if current_user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="認証ユーザーを取得できません（current_user が None）",
+        )
 
     keep_service = KeepService(
         keep_repo=KeepRepository(db),
@@ -41,13 +54,29 @@ def create_keep(
             reason=request.reason,
             keep_duration_hours=request.keep_duration_hours,
         )
+        return {
+        "id": str(keep.id),                          # UUID → str
+        "reason": keep.reason,
+        "status": keep.status,
+        "keep_until": keep.keep_until.isoformat(),  # datetime → str
+        }
+
     except KeepValidationError as e:
+        # ✅ タイポ修正（HTTP_400）
         raise HTTPException(
-            status_code=status.Http_400_BAD_REQUEST,
+            status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(e),
         )
-    
-    return keep
+
+    except IntegrityError:
+        # ✅ DBエラー後はロールバック必須（次のSQLが動かなくなるのを防ぐ）
+        db.rollback()
+
+        # ✅ partial unique（status='keeping' の重複）でここに来る想定
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="すでにKeep中です",
+        )
 
 @router.get("",response_model=list[dict],
 )
@@ -64,3 +93,41 @@ def get_keeps(
     )
 
     return keep_service.list_keeps(user_id=current_user.id)
+
+# ==============================
+# DELETE /api/v1/keeps/{id}
+# ==============================
+@router.delete(
+    "/{keep_id}",
+    status_code=status.HTTP_200_OK,
+)
+def delete_keep(
+    keep_id: UUID,
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),
+):
+    """
+    keep を論理削除する
+    """
+
+    keep_service = KeepService(
+        keep_repo=KeepRepository(db),
+        keep_event_repo=KeepEventRepository(db),
+    )
+
+    try:
+        keep_service.delete_keep(
+            keep_id=str(keep_id),
+            user_id=current_user.id,
+        )
+
+        return {
+            "id": str(keep_id),
+            "status": "deleted",
+        }
+
+    except KeepValidationError as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(e),
+        )

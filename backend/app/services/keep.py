@@ -1,4 +1,4 @@
-# backend/app/services/keep.py
+#backend/app/services/keep.py
 """
 Keep Service 重要ルール（最重要）
 
@@ -90,17 +90,65 @@ class KeepService:
         )
 
         # --- event logging ---
+        # keep を作成した瞬間の行動ログを1件残す
         self.keep_event_repo.create(
+            user_id=user_id,          # ← ★追加（必須）
             keep_id=keep.id,
             event_type="created",
-            created_at=now,
             payload={
-            "reason": reason,
-            "keep_duration_hours": keep_duration_hours,
-    },
+                "reason": reason,
+                "keep_duration_hours": keep_duration_hours,
+            },
+            # created_at は渡さない
+            # → DB の server_default=now() が自動で入る
         )
 
+
         return keep
+    
+    # ==============================
+    # 削除（DELETE /keeps/{id} 用）
+    # ==============================
+    def delete_keep(
+            self, 
+            *,
+            keep_id: str,
+            user_id: str,
+    ) -> None:
+        """
+        keep を論理削除する
+        """
+
+        # --- fetch ---
+        keep = self.keep_repo.get_by_id_and_user(
+            keep_id=keep_id,
+            user_id=user_id,
+        )
+
+        if keep is None:
+            raise KeepValidationError("keep not found")
+        
+        # --- double delete protection ---
+        if keep.status == "deleted":
+            raise KeepValidationError("keep already deleted")
+
+        # --- update ---
+        now = datetime.now(timezone.utc)
+
+        self.keep_repo.mark_deleted(
+            keep_id=keep.id,
+            deleted_at=now,
+        )
+
+        # --- event logging ---
+        self.keep_event_repo.create(
+            user_id=user_id,
+            keep_id=keep.id,
+            event_type="deleted",
+            payload=None,
+        )
+
+        return keep_id
     
     # ==============================
     # 期限・残り時間ロジック（表示用）

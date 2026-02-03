@@ -5,9 +5,15 @@ import { KeepCard } from "./KeepCard";
 /**
  * キープ一覧表示
  * - 表示ロジックのみ
+ * - 削除操作は親から onDelete で受け取る
  */
 
-export default function KeepList({ keeps }: { keeps: Keep[] }) {
+type Props = {
+  keeps: Keep[];
+  onDelete: (id: string) => void;
+};
+
+export default function KeepList({ keeps, onDelete }: Props) {
   if (keeps.length === 0) {
     return <p className="text-sm text-gray-500">キープ中の商品はありません</p>;
   }
@@ -15,7 +21,7 @@ export default function KeepList({ keeps }: { keeps: Keep[] }) {
   return (
     <div className="flex flex-col gap-3">
       {keeps.map((keep) => (
-        <KeepCard key={keep.id} keep={keep} />
+        <KeepCard key={keep.id} keep={keep} onDelete={onDelete} />
       ))}
     </div>
   );

@@ -1,29 +1,53 @@
-from __future__ import annotations
+# backend/app/models/addiction_assessment.py
+# 依存症度チェック履歴（answersは保存しない方針）
 
 import uuid
-from datetime import datetime
-
-from sqlalchemy import DateTime, ForeignKey, Integer, String, func
-from sqlalchemy.dialects.postgresql import UUID
+import sqlalchemy as sa
 from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.sql import func
 
-from app.db.base import Base
-from app.models.user import AddictionLevel
+from app.db.base_class import Base  # ✅ base.py ではなく base_class.py を参照する
 
 
 class AddictionAssessment(Base):
     __tablename__ = "addiction_assessments"
 
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,  # Python側でUUID生成
+    )
 
-    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    # ✅ users に紐づく
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        sa.ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
 
-    score: Mapped[int] = mapped_column(Integer, nullable=False)
-    level: Mapped[AddictionLevel] = mapped_column(nullable=False)
-    recommended_keep_duration_hours: Mapped[int] = mapped_column(Integer, nullable=False)
+    # ✅ スコア
+    score: Mapped[int] = mapped_column(sa.Integer, nullable=False)
 
-    checklist_version: Mapped[str] = mapped_column(String(50), nullable=False, default="v1")
+    # ✅ 判定レベル
+    level: Mapped[int] = mapped_column(sa.SmallInteger, nullable=False)
 
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    # ✅ 推奨キープ時間（算出結果）
+    recommended_keep_duration_hours: Mapped[int] = mapped_column(sa.Integer, nullable=False)
 
-    user = relationship("User", lazy="joined")
+    # ✅ チェックリストバージョン（例：v1）
+    checklist_version: Mapped[str] = mapped_column(
+        sa.Text,
+        nullable=False,
+        server_default="v1",
+    )
+
+    created_at: Mapped[sa.DateTime] = mapped_column(
+        sa.DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+    )
+
+    # ✅ リレーション（親：User）
+    user: Mapped["User"] = relationship(back_populates="addiction_assessments")

@@ -1,58 +1,70 @@
-from __future__ import annotations
+# backend/app/models/user.py
+# ユーザー情報（Firebase UID を内部DBに紐づける）
 
-import enum
 import uuid
-from datetime import datetime
-
-from sqlalchemy import DateTime, Enum, Integer, String, func
+import sqlalchemy as sa
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.dialects.postgresql import UUID
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.sql import func
 
-from app.db.base import Base
-
-
-class AddictionLevel(str, enum.Enum):
-    low = "low"
-    medium = "medium"
-    high = "high"
-    critical = "critical"  # 4段階分類に合わせる
-
-
-class PlanStatus(str, enum.Enum):
-    free = "free"
-    paid = "paid"
+from app.db.base_class import Base  # ✅ base.py ではなく base_class.py を参照する
 
 
 class User(Base):
     __tablename__ = "users"
 
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-
-    firebase_uid: Mapped[str] = mapped_column(String(128), unique=True, index=True, nullable=False)
-    email: Mapped[str | None] = mapped_column(String(320), nullable=True)
-
-    addiction_level: Mapped[AddictionLevel | None] = mapped_column(
-        Enum(AddictionLevel, name="addiction_level"),
-        nullable=True,
+    # ✅ 内部ユーザーID（UUID）
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,  # Python側でUUIDを作る
     )
 
-    # ユーザーが選択したキープ時間（hours）
-    keep_duration_hours: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # ✅ Firebase UID（ユニーク）
+    firebase_uid: Mapped[str] = mapped_column(sa.Text, nullable=False, unique=True)
 
-    # 推奨キープ時間（hours）
-    recommended_keep_duration_hours: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # ✅ メール（設計上は必須にしていないので nullable=True）
+    email: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
 
-    plan_status: Mapped[PlanStatus] = mapped_column(
-        Enum(PlanStatus, name="plan_status"),
+    # ✅ 依存症度（1:低 / 2:中 / 3:高）
+    addiction_level: Mapped[int | None] = mapped_column(sa.SmallInteger, nullable=True)
+
+    # ✅ ユーザー選択キープ時間
+    keep_duration_hours: Mapped[int | None] = mapped_column(sa.Integer, nullable=True)
+
+    # ✅ 推奨キープ時間
+    recommended_keep_duration_hours: Mapped[int | None] = mapped_column(sa.Integer, nullable=True)
+
+    # ✅ free / paid
+    plan_status: Mapped[str] = mapped_column(sa.Text, nullable=False, server_default="free")
+
+    # ✅ 作成/更新（DB側でnowを入れる）
+    created_at: Mapped[sa.DateTime] = mapped_column(
+        sa.DateTime(timezone=True),
         nullable=False,
-        default=PlanStatus.free,
-        server_default=PlanStatus.free.value,
-    )
-
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
         server_default=func.now(),
-        onupdate=func.now(),
+    )
+    updated_at: Mapped[sa.DateTime] = mapped_column(
+        sa.DateTime(timezone=True),
         nullable=False,
+        server_default=func.now(),
+        onupdate=func.now(),  # 更新時にnowへ
+    )
+
+    # ✅ リレーション（親：User → 子：Keep）
+    keeps: Mapped[list["Keep"]] = relationship(
+        back_populates="user",
+        cascade="all, delete-orphan",  # ユーザー削除時に関連Keepも消す（方針に合わせて調整OK）
+    )
+
+    # ✅ リレーション（User → KeepEvent）
+    keep_events: Mapped[list["KeepEvent"]] = relationship(
+        back_populates="user",
+        cascade="all, delete-orphan",
+    )
+
+    # ✅ リレーション（User → AddictionAssessment）
+    addiction_assessments: Mapped[list["AddictionAssessment"]] = relationship(
+        back_populates="user",
+        cascade="all, delete-orphan",
     )
