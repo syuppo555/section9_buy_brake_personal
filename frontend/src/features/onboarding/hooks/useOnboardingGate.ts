@@ -5,18 +5,18 @@ import { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 
 import { useAuth } from "@/auth/useAuth";
-import { getMe } from "@/features/onboarding/api/users";
+import { getMeWithToken } from "@/lib/api";
 
-type Me = { addiction_level: number | null };
+type MeGate = { addiction_level: number | null };
 
 type GateState =
   | { status: "checking" }
-  | { status: "ready"; me: Me }
+  | { status: "ready"; me: MeGate }
   | { status: "error"; message: string };
 
 type Options = {
   assessmentPath?: string; // 例: /onboarding/assessment
-  mainPath?: string; // 例: /search（※ Route Group はURLに出ない）
+  mainPath?: string; // 例: /search（Route Group はURLに出ない）
   loginPath?: string; // 例: /login
 };
 
@@ -28,33 +28,38 @@ function toMessage(e: unknown): string {
 
 export function useOnboardingGate(opts?: Options) {
   const router = useRouter();
-  const pathname = usePathname(); // 例: "/login" "/onboarding" "/search"
+  const pathname = usePathname();
 
   const assessmentPath = opts?.assessmentPath ?? "/onboarding/assessment";
-  const mainPath = opts?.mainPath ?? "/search"; // ★ "/(main)/search" はNG
+  const mainPath = opts?.mainPath ?? "/search";
   const loginPath = opts?.loginPath ?? "/login";
 
-  const { user, getIdToken } = useAuth();
+  const { user } = useAuth();
   const [state, setState] = useState<GateState>({ status: "checking" });
 
   useEffect(() => {
     let cancelled = false;
 
     const run = async () => {
-      // pathname が取れない瞬間があっても壊れないように
       const current = pathname ?? "";
 
-      // 1) 未ログイン → /login へ
+      // 1) 未ログイン → /login
       if (!user) {
         if (current !== loginPath) router.replace(loginPath);
         if (!cancelled) setState({ status: "checking" });
         return;
       }
 
-      // 2) ログイン済み → users/me
+      // 2) ログイン済み → token 取得 → users/me
       try {
-        const token = await getIdToken(); // default forceRefresh=false
-        const me = await getMe(token);
+        // ✅ 初回や復帰直後の「空・古いtoken」を避ける
+        const token = await user.getIdToken(true);
+
+        if (!token) {
+          throw new Error("Missing ID token (empty). Firebase auth not ready yet.");
+        }
+
+        const me = await getMeWithToken(token);
 
         if (cancelled) return;
         setState({ status: "ready", me });
@@ -69,10 +74,11 @@ export function useOnboardingGate(opts?: Options) {
     };
 
     run();
+
     return () => {
       cancelled = true;
     };
-  }, [user, pathname, router, getIdToken, assessmentPath, mainPath, loginPath]);
+  }, [user, pathname, router, assessmentPath, mainPath, loginPath]);
 
   return state;
 }

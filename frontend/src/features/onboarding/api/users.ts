@@ -4,26 +4,26 @@ import { apiGet, apiPatch } from "@/lib/api";
 export type Me = {
   id: string;
   firebase_uid: string;
+  email?: string | null;
   addiction_level: number | null;
-
-  // 追加で保存する設定があるならここに足してOK
-  // keep_duration_minutes?: number | null;
+  keep_duration_hours?: number | null;
+  recommended_keep_duration_hours?: number | null;
+  plan_status?: "free" | "paid";
 };
 
-export type UpdateMePayload = {
-  addiction_level?: number | null;
-  // keep_duration_minutes?: number | null;
+export type MePatchIn = {
+  keep_duration_hours?: number | null;
 };
 
 export async function getMe(idToken: string): Promise<Me> {
   return apiGet<Me>("/api/v1/users/me", {
     headers: { Authorization: `Bearer ${idToken}` },
-    fetchOptions: { cache: "no-store" }, // onboarding は最新優先
+    cache: "no-store",
   });
 }
 
-export async function patchMe(idToken: string, payload: UpdateMePayload): Promise<Me> {
-  return apiPatch<Me>("/api/v1/users/me", payload, {
+export async function patchMe(idToken: string, body: MePatchIn): Promise<Me> {
+  return apiPatch<MePatchIn, Me>("/api/v1/users/me", body, {
     headers: { Authorization: `Bearer ${idToken}` },
   });
 }
