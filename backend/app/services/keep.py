@@ -151,6 +151,55 @@ class KeepService:
         return keep_id
     
     # ==============================
+    # purchase-intent（POST /keeps/{id}/purchase-intent 用）
+    # ==============================  
+    def request_purchase_intent(
+        self,
+        *,
+        keep_id: str,
+        user_id: str,
+    ) -> Keep:
+        """
+        購入意思表明を行う
+        - keep_until 前は必ず 403
+        - status 遷移は Service が一元管理
+        """
+        # --- fetch ---
+        keep = self.keep_repo.get_by_id_and_user(
+            keep_id=keep_id,
+            user_id=user_id,
+        )
+
+        if keep is None:
+            raise KeepValidationError("keep not found")
+        
+        # --- 期限前ガード ---
+        now = datetime.now(timezone.utc)
+        if now < keep.keep_until:
+            # ★ 後で LockedResponse に差し替える前提
+            raise KeepValidationError("keep is locked until keep_until")
+        
+        # --- 冪等性(べきとうせい)（すでに purchase_intent 済み） ---
+        if keep.status == "purchase_intent":
+            return keep
+        # --- status 遷移 ---
+        keep.status = "purchase_intent"
+        self.keep_repo.update_status(
+            keep_id=keep.id,
+            status="purchase_intent",
+        )
+
+        # --- event logging ---
+        self.keep_event_repo.create(
+            user_id=user_id,
+            keep_id=keep.id,
+            event_type="purchase_intent",
+            payload=None,
+        )
+
+        return keep
+    
+    # ==============================
     # 期限・残り時間ロジック（表示用）
     # ==============================
     @staticmethod

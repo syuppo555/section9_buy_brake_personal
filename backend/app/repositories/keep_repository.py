@@ -99,3 +99,23 @@ class KeepRepository:
                 )
             )
             self.db.commit()
+
+    def update_status(
+        self, 
+        *,
+        keep_id,
+        status: str,
+    ) -> None:
+        """
+        Keep の status を更新する（DB操作のみ）
+        """
+        (
+            self.db.query(Keep)
+            .filter(Keep.id == keep_id)
+            .update(
+                {
+                    Keep.status: status,
+                }
+            )
+        )
+        self.db.commit()

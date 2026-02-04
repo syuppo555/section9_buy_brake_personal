@@ -4,7 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.exc import IntegrityError
 
-from app.models.user import User, AddictionLevel
+from app.models.user import User
 
 
 class UserRepository:
@@ -47,7 +47,7 @@ class UserRepository:
     async def apply_assessment_result(
         self,
         user: User,
-        level: AddictionLevel,
+        level: int,  # ← int にする
         recommended_keep_duration_hours: int,
         keep_duration_hours_if_empty: int,
     ) -> User:
