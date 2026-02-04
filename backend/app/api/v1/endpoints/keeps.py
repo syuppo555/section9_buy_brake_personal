@@ -131,3 +131,43 @@ def delete_keep(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(e),
         )
+    
+# ==============================
+# POST /api/v1/keeps/{id}/purchase-intent
+# ==============================
+@router.post(
+    "/{keep_id}/purchase-intent",
+    status_code=status.HTTP_200_OK,
+)
+def purchase_intent(
+    keep_id: UUID,
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),
+):  
+    """
+    購入意思表明
+    - 期限前は 403
+    """
+
+    keep_service = KeepService(
+        keep_repo=KeepRepository(db),
+        keep_event_repo=KeepEventRepository(db),
+    )
+
+    try:
+        keep = keep_service.request_purchase_intent(
+            keep_id=str(keep_id),
+            user_id=current_user.id,
+        )
+
+        return {
+            "id": str(keep.id),
+            "status": keep.status,
+        }
+    
+    except KeepValidationError as e:
+        # ※ 一旦 403 固定でOK
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=str(e),
+        )
