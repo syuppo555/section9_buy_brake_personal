@@ -1,16 +1,24 @@
+# --- Web framework ---
 fastapi
 uvicorn[standard]
 
+# --- Database (Async) ---
 sqlalchemy
-psycopg2-binary
+asyncpg==0.29.0
 alembic
-pydantic
 
+# --- Validation / Settings ---
+pydantic
 python-dotenv
+
+# --- HTTP Client ---
 httpx
 
+# --- External Services ---
 firebase-admin
 stripe
 openai
 
+# --- Lint / Format ---
 ruff>=0.4.0
+
