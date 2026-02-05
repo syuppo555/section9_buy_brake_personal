@@ -3,132 +3,101 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 
-import PageHeader from "@/components/ui/PageHeader";
+import AppFrame from "@/components/ui/AppFrame";
 import Card from "@/components/ui/Card";
 import TextInput from "@/components/ui/TextInput";
 import PrimaryButton from "@/components/ui/PrimaryButton";
 import OutlineButton from "@/components/ui/OutlineButton";
 
-import { useAuth } from "@/auth/useAuth";
-
-// unknown を安全に表示用文字列へ
-function toErrorMessage(err: unknown, fallback: string) {
-  if (err instanceof Error) return err.message;
-  if (typeof err === "object" && err !== null && "message" in err) {
-    const m = (err as { message?: unknown }).message;
-    if (typeof m === "string") return m;
-  }
-  return fallback;
-}
-
 export default function LoginPage() {
-  const router = useRouter();
-  const { user, signInWithEmail, signInWithGoogle } = useAuth();
-
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const afterLoginGoGate = () => {
-    router.replace("/onboarding");
-  };
-
-  const onEmailLogin = async () => {
-    if (loading) return;
-    setError(null);
-    setLoading(true);
-    try {
-      await signInWithEmail(email.trim(), password);
-      afterLoginGoGate();
-    } catch (e: unknown) {
-      setError(toErrorMessage(e, "ログインに失敗しました"));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const onGoogleLogin = async () => {
-    if (loading) return;
-    setError(null);
-    setLoading(true);
-    try {
-      await signInWithGoogle();
-      afterLoginGoGate();
-    } catch (e: unknown) {
-      setError(toErrorMessage(e, "Googleログインに失敗しました"));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const canSubmit = !loading && email.trim().length > 0 && password.length > 0;
+  const [email, setEmail] = useState("example@email.com");
+  const [password, setPassword] = useState("password");
 
   return (
-    <div className="h-full">
-      <div className="p-2 text-xs text-gray-500">
-        debug: href={typeof window !== "undefined" ? window.location.href : "ssr"}
-      </div>
+    <AppFrame>
+      {/* AppFrame が 440x956 の枠＋背景を担当するので、中身は白カードを中央配置 */}
+      <div className="h-full w-full flex items-center justify-center p-6">
+        {/* スクショの「白いカード」 */}
+        <div className="w-full max-w-[360px]">
+          <div className="rounded-[28px] border border-purple-200 bg-white/80 shadow-xl px-8 py-10">
+            {/* アイコン（丸背景 + バッグ） */}
+            <div className="flex flex-col items-center">
+              <div className="h-28 w-28 rounded-full bg-purple-100 flex items-center justify-center shadow-md">
+                <svg
+                  width="52"
+                  height="52"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  className="text-purple-600"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M7 9V7a5 5 0 0 1 10 0v2"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                  />
+                  <path
+                    d="M6 9h12l-1 11H7L6 9Z"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M9 13a3 3 0 0 0 6 0"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              </div>
 
-      <PageHeader title="ログイン" />
-
-      <p className="text-xs text-gray-500">
-        current user: {user ? (user.email ?? user.uid) : "(null)"}
-      </p>
-
-      <div className="p-5 space-y-4">
-        <Card>
-          {/* fieldset 方式：TextInput を触れない世界でも効く。今は props disabled もあるので二重でOK */}
-          <fieldset disabled={loading} className={loading ? "opacity-60" : ""}>
-            <div className="space-y-3">
-              <TextInput
-                label="メールアドレス"
-                type="email"
-                placeholder="mail@example.com"
-                value={email}
-                onValueChange={setEmail} // ★ここが肝：文字列で受ける
-                disabled={loading}
-                autoComplete="email"
-                name="email"
-                inputMode="email"
-              />
-
-              <TextInput
-                label="パスワード"
-                type="password"
-                placeholder="••••••••"
-                value={password}
-                onValueChange={setPassword} // ★ここも同様
-                disabled={loading}
-                autoComplete="current-password"
-                name="password"
-              />
-
-              {error && <p className="text-sm text-red-600">{error}</p>}
-
-              <PrimaryButton onClick={onEmailLogin}>
-                {loading ? "処理中..." : "メールでログイン"}
-              </PrimaryButton>
-
-              <OutlineButton onClick={onGoogleLogin}>
-                {loading ? "処理中..." : "Googleでログイン"}
-              </OutlineButton>
-
-              {!canSubmit && !loading && (
-                <p className="text-xs text-gray-500">
-                  メールアドレスとパスワードを入力してください。
-                </p>
-              )}
-
-              <p className="text-xs text-gray-500">
-                ログイン後、初回のみ依存症度チェックを行います。
+              <h1 className="mt-8 text-4xl font-medium tracking-wide text-purple-700">Buy Brake</h1>
+              <p className="mt-3 text-base tracking-wide text-purple-600">
+                賢く買い物、しっかり節約
               </p>
             </div>
-          </fieldset>
-        </Card>
+
+            {/* 入力フォーム */}
+            <div className="mt-10 space-y-6">
+              {/* 既存 TextInput を使用（value/onChange 必須） */}
+              <div>
+                {/* スクショはラベルが太めなので、TextInputのlabelではなく外で表示 */}
+                <div className="mb-2 text-base font-semibold text-amber-900">メールアドレス</div>
+                <TextInput
+                  type="email"
+                  placeholder="example@email.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                />
+              </div>
+
+              <div>
+                <div className="mb-2 text-base font-semibold text-amber-900">パスワード</div>
+                <TextInput
+                  type="password"
+                  placeholder="••••••••"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+              </div>
+
+              {/* ボタン：Primary / Outline を使用 */}
+              <div className="pt-2 space-y-4">
+                <PrimaryButton onClick={() => console.log({ email, password })}>
+                  ログイン
+                </PrimaryButton>
+
+                <OutlineButton onClick={() => console.log("go signup")}>新規登録</OutlineButton>
+              </div>
+            </div>
+          </div>
+
+          {/* 余白調整（スクショの下の余白を少し作る） */}
+          <div className="h-6" />
+        </div>
       </div>
-    </div>
+    </AppFrame>
   );
 }
