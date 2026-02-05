@@ -3,25 +3,86 @@
 "use client";
 
 import { useState } from "react";
+import { getAuth, signInWithEmailAndPassword } from "firebase/auth";
+
+// Firebase 初期化（副作用 import）
+// firebase.ts 内で initializeApp(...) が走る前提
+import "@/lib/firebase";
 
 import AppFrame from "@/components/ui/AppFrame";
-import Card from "@/components/ui/Card";
 import TextInput from "@/components/ui/TextInput";
 import PrimaryButton from "@/components/ui/PrimaryButton";
 import OutlineButton from "@/components/ui/OutlineButton";
 
+type MeResponse = {
+  id: string;
+  firebase_uid: string;
+  addiction_level: number | null;
+};
+
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
+
 export default function LoginPage() {
   const [email, setEmail] = useState("example@email.com");
-  const [password, setPassword] = useState("password");
+  const [password, setPassword] = useState("");
+
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [idToken, setIdToken] = useState<string | null>(null);
+  const [me, setMe] = useState<MeResponse | null>(null);
+
+  async function handleLogin() {
+    setLoading(true);
+    setError(null);
+    setMe(null);
+    setIdToken(null);
+
+    try {
+      // 1) Firebase signIn
+      const auth = getAuth();
+      const cred = await signInWithEmailAndPassword(auth, email, password);
+
+      // 2) getIdToken
+      const token = await cred.user.getIdToken();
+      setIdToken(token);
+
+      // 3) GET /api/v1/users/me
+      const res = await fetch(`${API_BASE_URL}/api/v1/users/me`, {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+        cache: "no-store",
+      });
+
+      if (!res.ok) {
+        // backend の detail を拾う（FastAPI 401/500 等）
+        let detail = "";
+        try {
+          const body = await res.json();
+          detail = body?.detail ? `: ${body.detail}` : "";
+        } catch {
+          // ignore json parse error
+        }
+        throw new Error(`GET /users/me failed (${res.status})${detail}`);
+      }
+
+      const data = (await res.json()) as MeResponse;
+      setMe(data);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : "Unknown error";
+      setError(msg);
+    } finally {
+      setLoading(false);
+    }
+  }
 
   return (
     <AppFrame>
-      {/* AppFrame が 440x956 の枠＋背景を担当するので、中身は白カードを中央配置 */}
       <div className="h-full w-full flex items-center justify-center p-6">
-        {/* スクショの「白いカード」 */}
         <div className="w-full max-w-[360px]">
           <div className="rounded-[28px] border border-purple-200 bg-white/80 shadow-xl px-8 py-10">
-            {/* アイコン（丸背景 + バッグ） */}
+            {/* アイコン + タイトル */}
             <div className="flex flex-col items-center">
               <div className="h-28 w-28 rounded-full bg-purple-100 flex items-center justify-center shadow-md">
                 <svg
@@ -59,11 +120,9 @@ export default function LoginPage() {
               </p>
             </div>
 
-            {/* 入力フォーム */}
+            {/* フォーム */}
             <div className="mt-10 space-y-6">
-              {/* 既存 TextInput を使用（value/onChange 必須） */}
               <div>
-                {/* スクショはラベルが太めなので、TextInputのlabelではなく外で表示 */}
                 <div className="mb-2 text-base font-semibold text-amber-900">メールアドレス</div>
                 <TextInput
                   type="email"
@@ -83,18 +142,43 @@ export default function LoginPage() {
                 />
               </div>
 
-              {/* ボタン：Primary / Outline を使用 */}
               <div className="pt-2 space-y-4">
-                <PrimaryButton onClick={() => console.log({ email, password })}>
-                  ログイン
+                <PrimaryButton onClick={handleLogin} disabled={loading}>
+                  {loading ? "ログイン中..." : "ログイン"}
                 </PrimaryButton>
 
-                <OutlineButton onClick={() => console.log("go signup")}>新規登録</OutlineButton>
+                <OutlineButton onClick={() => console.log("go signup")} disabled={loading}>
+                  新規登録
+                </OutlineButton>
               </div>
+
+              {/* 結果表示（疎通確認用） */}
+              {error && (
+                <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                  {error}
+                </div>
+              )}
+
+              {me && (
+                <div className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
+                  <div className="font-semibold">/users/me OK (200)</div>
+                  <pre className="mt-2 whitespace-pre-wrap break-all">
+                    {JSON.stringify(me, null, 2)}
+                  </pre>
+                </div>
+              )}
+
+              {idToken && !me && !error && (
+                <div className="rounded-xl border border-purple-200 bg-purple-50 px-4 py-3 text-sm text-purple-800">
+                  <div className="font-semibold">ID Token 取得済み</div>
+                  <div className="mt-1 break-all opacity-80">
+                    {idToken.slice(0, 24)}...{idToken.slice(-12)}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 
-          {/* 余白調整（スクショの下の余白を少し作る） */}
           <div className="h-6" />
         </div>
       </div>
