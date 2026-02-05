@@ -176,8 +176,10 @@ class KeepService:
         # --- 期限前ガード ---
         now = datetime.now(timezone.utc)
         if now < keep.keep_until:
-            # ★ 後で LockedResponse に差し替える前提
-            raise KeepValidationError("keep is locked until keep_until")
+            raise KeepValidationError(
+                "keep_locked",
+                keep_until=keep.keep_until,
+            )
         
         # --- 冪等性(べきとうせい)（すでに purchase_intent 済み） ---
         if keep.status == "purchase_intent":
