@@ -12,6 +12,7 @@ from app.api.deps import get_current_user, get_db
 from app.repositories.keep_repository import KeepRepository
 from app.repositories.keep_event_repository import KeepEventRepository
 from app.services.keep import KeepService
+from app.schemas.errors import LockedResponse
 
 router = APIRouter()
 
@@ -138,6 +139,9 @@ def delete_keep(
 @router.post(
     "/{keep_id}/purchase-intent",
     status_code=status.HTTP_200_OK,
+    responses={
+        403: {"model": LockedResponse},
+    },
 )
 def purchase_intent(
     keep_id: UUID,
@@ -166,8 +170,19 @@ def purchase_intent(
         }
     
     except KeepValidationError as e:
-        # ※ 一旦 403 固定でOK
+        # 期限前ロック
+        if e.reason == "keep_locked":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=LockedResponse(
+                    reason=e.reason,
+                    keep_until=e.keep_until,
+                    message="キープ期限前のため、まだ購入できません。",
+                ).model_dump(),
+            )
+
+        # その他の業務エラー（将来拡張用）
         raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail=str(e),
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=e.reason,
         )
