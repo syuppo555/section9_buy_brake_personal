@@ -14,10 +14,18 @@ import TextInput from "@/components/ui/TextInput";
 import PrimaryButton from "@/components/ui/PrimaryButton";
 import OutlineButton from "@/components/ui/OutlineButton";
 
+/**
+ * Swagger の /api/v1/users/me Example Value に合わせた型
+ * （スクショに出ているフィールドをそのまま定義）
+ */
 type MeResponse = {
   id: string;
   firebase_uid: string;
-  addiction_level: number | null;
+  email: string;
+  addiction_level: number | null; // Example が 0 なので number（nullable にしたければ number | null に変更）
+  keep_duration_hours: number;
+  recommended_keep_duration_hours: number;
+  plan_status: string;
 };
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
@@ -67,6 +75,7 @@ export default function LoginPage() {
         throw new Error(`GET /users/me failed (${res.status})${detail}`);
       }
 
+      // 型に合わせて受ける
       const data = (await res.json()) as MeResponse;
       setMe(data);
     } catch (e) {
@@ -162,7 +171,36 @@ export default function LoginPage() {
               {me && (
                 <div className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
                   <div className="font-semibold">/users/me OK (200)</div>
-                  <pre className="mt-2 whitespace-pre-wrap break-all">
+
+                  {/* 型に合わせて主要フィールドを見やすく表示 */}
+                  <div className="mt-2 space-y-1">
+                    <div>
+                      <span className="font-semibold">id:</span> {me.id}
+                    </div>
+                    <div>
+                      <span className="font-semibold">firebase_uid:</span> {me.firebase_uid}
+                    </div>
+                    <div>
+                      <span className="font-semibold">email:</span> {me.email}
+                    </div>
+                    <div>
+                      <span className="font-semibold">addiction_level:</span> {me.addiction_level}
+                    </div>
+                    <div>
+                      <span className="font-semibold">keep_duration_hours:</span>{" "}
+                      {me.keep_duration_hours}
+                    </div>
+                    <div>
+                      <span className="font-semibold">recommended_keep_duration_hours:</span>{" "}
+                      {me.recommended_keep_duration_hours}
+                    </div>
+                    <div>
+                      <span className="font-semibold">plan_status:</span> {me.plan_status}
+                    </div>
+                  </div>
+
+                  {/* 生JSONも残す（デバッグの決定打） */}
+                  <pre className="mt-3 whitespace-pre-wrap break-all opacity-90">
                     {JSON.stringify(me, null, 2)}
                   </pre>
                 </div>
