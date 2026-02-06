@@ -3,7 +3,6 @@ from __future__ import annotations
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.addiction_assessment import AddictionAssessment
-from app.models.user import AddictionLevel
 
 
 class AddictionAssessmentRepository:
@@ -14,14 +13,14 @@ class AddictionAssessmentRepository:
         self,
         user_id,
         score: int,
-        level: AddictionLevel,
+        level: int,  # ✅ DBが int なので int にする
         recommended_keep_duration_hours: int,
         checklist_version: str,
     ) -> AddictionAssessment:
         row = AddictionAssessment(
             user_id=user_id,
             score=score,
-            level=level,
+            level=level,  # ✅ int を保存
             recommended_keep_duration_hours=recommended_keep_duration_hours,
             checklist_version=checklist_version,
         )
