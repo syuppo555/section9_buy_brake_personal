@@ -1,6 +1,7 @@
-// frontend/src/features/outcome/summary/SummaryPage.tsx
+"use client";
 
 import { useEffect, useState } from "react";
+
 import { getStatsSummary, StatsSummary } from "../api/getStatsSummary";
 import { getStatsWeekly, StatsWeeklyResponse } from "../api/getStatsWeekly";
 
