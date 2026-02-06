@@ -40,7 +40,7 @@ def _level_to_int(level: str) -> int:
         )
 
 
-@router.post("/assessments", response_model=AssessmentResultOut)
+@router.post("", response_model=AssessmentResultOut)
 async def submit_assessment(
     body: AssessmentSubmitIn,
     db: AsyncSession = Depends(get_db),
