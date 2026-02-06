@@ -1,7 +1,18 @@
 # backend/app/core/exceptions.py
+from datetime import datetime
+from typing import Optional
+
 
 class KeepValidationError(Exception):
     """
-    Keep に関する入力・状態のバリデーションエラー
+    Service 層専用の業務例外
     """
-    pass
+    def __init__(
+        self,
+        reason: str,
+        *,
+        keep_until: Optional[datetime] = None,
+    ):
+        self.reason = reason
+        self.keep_until = keep_until
+        super().__init__(reason)
