@@ -114,17 +114,21 @@ export default function ProductsPage() {
                 onKeyDown={(e) => {
                   // Enterで検索できると便利
                   if (e.key === "Enter") doSearch(1);
+                  // ↑ もしこれで崩れるなら次の1行にしてもOK
+                  // if (e.key === "Enter") doSearch(1)
                 }}
               />
             </div>
 
-            {/* 🔍 検索ボタン（虫眼鏡 + 検索） */}
-            <IconButton disabled={loading} onClick={() => doSearch(1)}>
-              <div className="flex items-center gap-1 text-sm font-medium">
-                <SearchIcon size={16} />
-                <span>検索</span>
-              </div>
-            </IconButton>
+            {/* 🔍 検索ボタン（虫眼鏡 + 検索）※外枠つき */}
+            <div className="h-10 rounded-xl border border-gray-200 bg-white flex items-center">
+              <IconButton disabled={loading} onClick={() => doSearch(1)}>
+                <div className="flex items-center gap-1 text-sm font-medium">
+                  <SearchIcon size={16} />
+                  <span>検索</span>
+                </div>
+              </IconButton>
+            </div>
           </div>
 
           {/* プロバイダ切替（将来の拡張点。今は楽天だけ有効） */}
