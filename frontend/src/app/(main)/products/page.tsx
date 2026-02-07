@@ -1,6 +1,8 @@
 // frontend/src/app/(main)/products/page.tsx
 // 商品検索ページ（検索 → 一覧表示）
 // ここは「画面」なので、共通UIコンポーネントを組み合わせて作る
+// 表示する情報：商品名 / 値段 / 画像 / 販売会社名
+// 表示しない情報：レビュー / 外部リンク（商品ページへ）
 
 "use client";
 
@@ -12,7 +14,6 @@ import PageHeader from "@/components/ui/PageHeader";
 import BottomTab from "@/components/ui/BottomTab";
 import Card from "@/components/ui/Card";
 import TextInput from "@/components/ui/TextInput";
-import PrimaryButton from "@/components/ui/PrimaryButton";
 import IconButton from "@/components/ui/IconButton";
 
 import { truncateText } from "@/lib/text";
@@ -40,7 +41,7 @@ export default function ProductsPage() {
 
   const doSearch = useCallback(
     async (nextPage: number) => {
-      // からっぽ検索はしない（迷わない）
+      // 空文字検索はしない（ユーザーが迷わない）
       if (!keyword.trim()) {
         setErrorMsg("検索キーワードを入れてね");
         setItems([]);
@@ -84,7 +85,7 @@ export default function ProductsPage() {
 
   return (
     <AppFrame>
-      {/* ヘッダー（スクショの上の帯） */}
+      {/* ヘッダー */}
       <PageHeader
         title="商品検索"
         rightSlot={
@@ -110,19 +111,19 @@ export default function ProductsPage() {
                 placeholder="商品を検索…"
                 value={keyword}
                 onChange={(e) => setKeyword(e.target.value)}
+                onKeyDown={(e) => {
+                  // Enterで検索できると便利
+                  if (e.key === "Enter") doSearch(1);
+                }}
               />
             </div>
 
-            {/* PrimaryButton は w-full 固定なので「幅を囲う」 */}
-            <div className="w-24">
-              <PrimaryButton disabled={loading} onClick={() => doSearch(1)}>
-                検索
-              </PrimaryButton>
-            </div>
-
-            {/* 虫眼鏡アイコン（見た目用・押しても検索できる） */}
+            {/* 🔍 検索ボタン（虫眼鏡 + 検索） */}
             <IconButton disabled={loading} onClick={() => doSearch(1)}>
-              <SearchIcon size={18} />
+              <div className="flex items-center gap-1 text-sm font-medium">
+                <SearchIcon size={16} />
+                <span>検索</span>
+              </div>
             </IconButton>
           </div>
 
@@ -153,11 +154,18 @@ export default function ProductsPage() {
 
         {/* 検索結果一覧 */}
         {!loading && !errorMsg && items.length === 0 ? (
-          <p className="text-sm text-gray-600 px-1">キーワードを入れて「検索」を押してね</p>
+          <p className="text-sm text-gray-600 px-1">キーワードを入れて虫眼鏡を押してね</p>
         ) : null}
 
         {items.map((item) => (
-          <ProductCard key={`${item.source}:${item.external_product_id}`} item={item} />
+          <ProductCard
+            key={`${item.source}:${item.external_product_id}`}
+            item={item}
+            // いまは詳細画面が無いので何もしない
+            onClick={() => {
+              // 後で詳細画面ができたら、ここで router.push(`/products/${id}`) する想定
+            }}
+          />
         ))}
 
         {/* ページャ */}
@@ -228,56 +236,50 @@ function ProviderChip(props: {
   );
 }
 
-function ProductCard({ item }: { item: ProductSummary }) {
+function ProductCard({ item, onClick }: { item: ProductSummary; onClick: () => void }) {
+  // 商品名は「長すぎないように切る」
   const name = truncateText(item.product_name, PRODUCT_NAME_MAX_LENGTH);
 
   return (
     <Card>
-      <div className="flex gap-3">
-        {/* 画像（なければ灰色の箱） */}
-        <div className="h-16 w-16 rounded-xl bg-gray-100 overflow-hidden flex-shrink-0">
-          {item.image_url ? (
-            <Image
-              src={item.image_url}
-              alt=""
-              width={64}
-              height={64}
-              className="h-full w-full object-cover"
-              // 外部画像なので next.config の images 設定が無いとエラーになる場合がある
-              // その場合は一旦 unoptimized を true にして回避できる
-              unoptimized
-            />
-          ) : null}
-        </div>
-
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold text-purple-700 leading-snug">{name}</p>
-
-          {/* サブ情報（レビューや店名） */}
-          <div className="mt-1 text-xs text-gray-600 space-y-0.5">
-            {item.shop_name ? <p>{item.shop_name}</p> : null}
-            {item.review_average !== null && item.review_count !== null ? (
-              <p>
-                ★{item.review_average}（{item.review_count}件）
-              </p>
+      {/* 後で詳細画面に行けるように、カード全体を押せる形にしておく（今は何もしない） */}
+      <button type="button" onClick={onClick} className="w-full text-left">
+        <div className="flex gap-3">
+          {/* 画像（なければ灰色の箱） */}
+          <div className="h-16 w-16 rounded-xl bg-gray-100 overflow-hidden flex-shrink-0">
+            {item.image_url ? (
+              <Image
+                src={item.image_url}
+                alt=""
+                width={64}
+                height={64}
+                className="h-full w-full object-cover"
+                // 外部画像なので next.config の images 設定が無いとエラーになる場合がある
+                // その場合は一旦 unoptimized を true にして回避できる
+                unoptimized
+              />
             ) : null}
           </div>
 
-          <p className="mt-2 text-base font-bold text-purple-700">
-            ¥{item.price_yen.toLocaleString()}
-          </p>
+          <div className="min-w-0 flex-1">
+            {/* 商品名 */}
+            <p className="text-sm font-semibold text-purple-700 leading-snug">{name}</p>
 
-          {/* 詳細画面は後回し：外部リンクだけ */}
-          <a
-            href={item.product_url}
-            target="_blank"
-            rel="noreferrer"
-            className="mt-2 inline-block text-xs text-blue-600 underline"
-          >
-            商品ページへ
-          </a>
+            {/* 販売会社名（shop_name） */}
+            {item.shop_name ? <p className="mt-1 text-xs text-gray-600">{item.shop_name}</p> : null}
+
+            {/* 値段 */}
+            <p className="mt-2 text-base font-bold text-purple-700">
+              ¥{item.price_yen.toLocaleString()}
+            </p>
+
+            {/* ここでは表示しない：
+                - レビュー
+                - 外部リンク（商品ページへ）
+              */}
+          </div>
         </div>
-      </div>
+      </button>
     </Card>
   );
 }
