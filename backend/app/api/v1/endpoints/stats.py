@@ -61,10 +61,13 @@ def get_stats_summary(
 
     piggybank_tier = judge_tier(deleted_count)
 
+    show_billing_cta = piggybank_tier == "gold"
+
     return StatsSummaryResponse(
         deleted_count=deleted_count,
         deleted_amount_yen=deleted_amount_yen,
         piggybank_tier=piggybank_tier,
+        show_billing_cta=show_billing_cta,
     )
 
 @router.get(
@@ -130,7 +133,7 @@ def get_stats_weekly(db: Session = Depends(get_db)):
 
         items.append(
             {
-                "day": day_str,
+                "day": d,
                 "deleted_count": data["deleted_count"],
                 "deleted_amount_yen": data["deleted_amount_yen"],
             }
