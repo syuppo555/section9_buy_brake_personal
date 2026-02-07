@@ -11,7 +11,7 @@ from fastapi import APIRouter
 """
 from app.api.v1.endpoints import (
     users,
-    #products,
+    products,
     keeps,
     llm,
     stats,
@@ -28,7 +28,7 @@ api_router = APIRouter()
 prefix をつけることで、users へのアクセスは http://localhost:8000/api/v1/users になります
 """
 api_router.include_router(users.router, prefix="/users", tags=["Users"])
-# api_router.include_router(products.router, prefix="/products", tags=["Products"])
+api_router.include_router(products.router, prefix="/products", tags=["Products"])
 api_router.include_router(keeps.router, prefix="/keeps", tags=["Keeps"])
 api_router.include_router(llm.router, prefix="/llm", tags=["LLM"])
 
