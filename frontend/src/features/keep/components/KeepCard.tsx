@@ -56,15 +56,23 @@ export function KeepCard({ keep, onDelete, onPurchaseIntentSuccess }: Props) {
   // ③ 外部EC遷移（redirected）
   const handleRedirect = async () => {
     if (keep.status !== "purchase_intent") return;
+    if (!keep.product_url) return;
 
+    // ① ユーザー操作と同期して別タブを開く
+    const newWindow = window.open(
+      keep.product_url,
+      "_blank",
+      "noopener,noreferrer"
+    );
+    
     try {
+      // ② ログ送信（UXはブロックしない）
       await postRedirected(keep.id);
     } catch (e) {
-      // ログ失敗しても購入導線は止めない（MVP割り切り）
+      // ログ失敗してもUXは止めない
       console.error("postRedirected failed", e);
     }
 
-    window.location.href = keep.product_url;
   };
 
   return (
@@ -95,10 +103,7 @@ export function KeepCard({ keep, onDelete, onPurchaseIntentSuccess }: Props) {
           <div className="mt-2 flex gap-2">
             {/* 購入意思表示 */}
             {keep.status === "keeping" && (
-              <OutlineButton
-                onClick={isAfterKeepUntil ? handlePurchaseIntent : undefined}
-                disabled={!isAfterKeepUntil}
-              >
+              <OutlineButton onClick={handlePurchaseIntent} disabled={!isAfterKeepUntil}>
                 <div className="flex items-center gap-1 whitespace-nowrap text-purple-600">
                   <ShoppingBag size={16} />
                   <span>購入する</span>
