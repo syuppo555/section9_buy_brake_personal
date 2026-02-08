@@ -34,8 +34,8 @@ export default function BottomTab() {
       <BottomTabItem
         icon={<PiggyBank size={20} />}
         label="節約統計"
-        active={pathname.startsWith("/stats")}
-        onClick={() => router.push("/stats")}
+        active={pathname.startsWith("/summary")}
+        onClick={() => router.push("/summary")}
       />
     </nav>
   );

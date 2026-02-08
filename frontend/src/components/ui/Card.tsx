@@ -9,9 +9,10 @@ import { ReactNode } from "react";
  */
 export default function Card({
   children,
+  className = "",
 }: {
-  //カードの中身
   children: ReactNode;
+  className?: string;
 }) {
-  return <div className="rounded-2xl bg-white p-4 shadow-md">{children}</div>;
+  return <div className={`rounded-2xl bg-white p-4 shadow-md ${className}`}>{children}</div>;
 }

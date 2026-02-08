@@ -13,15 +13,9 @@ import PrimaryButton from "@/components/ui/PrimaryButton";
 import { getStatsSummary, StatsSummary } from "../api/getStatsSummary";
 import { getStatsWeekly, StatsWeeklyResponse } from "../api/getStatsWeekly";
 
-const formatYen = (n: number) => new Intl.NumberFormat("ja-JP").format(n);
+import WeeklyBarChart from "./components/WeeklyBarChart";
 
-// --- UI constants（マジックナンバーを定数化） ---
-const WEEKLY_CHART_HEIGHT_PX = 176; // h-44 相当
-const WEEKLY_BAR_HEIGHT_MAX_PX = 160; // ここを超えない（余白を残す）
-const BAR_HEIGHT_UNIT_PX = 18; // 1件あたりの高さ
-const BAR_HEIGHT_MIN_PX = 2; // 0件でも見える最低値
-const DATE_DISPLAY_START = 5; // "YYYY-MM-DD" -> "MM-DD"
-// -----------------------------------------------
+const formatYen = (n: number) => new Intl.NumberFormat("ja-JP").format(n);
 
 // tierの想定値を固定（型と実行時の両方で安全にする）
 const PIGGYBANK_TIERS = ["black", "pink", "silver", "gold"] as const;
@@ -217,36 +211,7 @@ export const OutcomeSummaryPage = () => {
             {!weekly ? (
               <p className="text-sm text-gray-500">週次データ 読み込み中...</p>
             ) : (
-              <div className="pt-2">
-                <div className="flex items-end justify-between gap-2 h-44">
-                  {weekly.items.map((item) => {
-                    const count = item.deleted_count ?? 0;
-                    const barH = Math.min(
-                      WEEKLY_BAR_HEIGHT_MAX_PX,
-                      Math.max(BAR_HEIGHT_MIN_PX, count * BAR_HEIGHT_UNIT_PX),
-                    );
-                    const label = item.day.slice(DATE_DISPLAY_START);
-                    const today = new Date().toISOString().slice(0, 10); // YYYY-MM-DD
-                    const isToday = item.day === today;
-
-                    return (
-                      <div
-                        key={String(item.day)}
-                        className="flex w-full flex-col items-center justify-end"
-                        title={`${item.day}：${count}件`}
-                      >
-                        <div className="text-[10px] text-gray-500 mb-1">{count}</div>
-                        <div
-                          className={`w-full rounded-lg ${isToday ? "bg-purple-600" : "bg-purple-400/80"}`}
-                          style={{ height: barH }}
-                        />
-
-                        <div className="mt-2 text-[10px] text-gray-500">{label}</div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
+              <WeeklyBarChart weekly={weekly} />
             )}
           </div>
         </Card>
