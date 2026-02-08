@@ -186,3 +186,41 @@ def purchase_intent(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=e.reason,
         )
+    
+# ==============================
+# POST /api/v1/keeps/{id}/redirected
+# ==============================
+@router.post(
+    "/{keep_id}/redirected",
+    status_code=status.HTTP_200_OK,
+)
+def mark_redirected(
+    keep_id: UUID,
+    db:Session = Depends(get_db),
+    current_user=Depends(get_current_user),
+):
+    """
+    外部ECへ遷移したことを記録する
+    """
+    keep_service = KeepService(
+        keep_repo=KeepRepository(db),
+        keep_event_repo=KeepEventRepository(db),
+    )
+
+    try:
+        keep = keep_service.mark_redirected(
+            keep_id=str(keep_id),
+            user_id=current_user.id,
+        )
+
+        return {
+            "id": str(keep.id),
+            "status": keep.status,
+        }
+    
+    except KeepValidationError as e:
+        # 状態不正・not found など
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(e),
+        )

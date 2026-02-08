@@ -47,9 +47,9 @@ class KeepRepository:
         return keep
     
     def list_by_user(
-            self,
-            *,
-            user_id: str
+        self,
+        *,
+        user_id: str
     ) -> list[Keep]:
         """
         指定ユーザーの keeps 一覧を取得する（DB操作のみ）
@@ -62,10 +62,10 @@ class KeepRepository:
         )
     
     def get_by_id_and_user(
-            self,
-            *,
-            keep_id,
-            user_id: str,
+        self,
+        *,
+        keep_id,
+        user_id: str,
     ) -> Keep | None:
         """
         keep_id と user_id で Keep を1件取得する
@@ -80,25 +80,46 @@ class KeepRepository:
         )
     
     def mark_deleted(
-            self,
-            *,
-            keep_id,
-            deleted_at: datetime,
+        self,
+        *,
+        keep_id,
+        deleted_at: datetime,
     ) -> None:
-            """
-            Keep を論理削除する（status=deleted）
-            """
-            (
-                self.db.query(Keep)
-                .filter(Keep.id == keep_id)
-                .update(
-                    {
-                        Keep.status: "deleted",
-                        Keep.deleted_at: deleted_at,
-                    }
-                )
+        """
+        Keep を論理削除する（status=deleted）
+        """
+        (
+            self.db.query(Keep)
+            .filter(Keep.id == keep_id)
+            .update(
+                {
+                    Keep.status: "deleted",
+                    Keep.deleted_at: deleted_at,
+                }
             )
-            self.db.commit()
+        )
+        self.db.commit()
+
+    def mark_redirected(
+        self,
+        *,
+        keep_id,
+        redirected_at: datetime,
+    ) -> None:
+        """
+        Keep を redirected 状態にする（最終状態）
+        """
+        (
+            self.db.query(Keep)
+            .filter(Keep.id == keep_id)
+            .update(
+                {
+                    Keep.status: "redirected",
+                    Keep.redirected_at: redirected_at,
+                }
+            )
+        )
+        self.db.commit()
 
     def update_status(
         self, 

@@ -245,3 +245,51 @@ class KeepService:
             })
 
         return result
+
+    # ==============================
+    # redirected（POST /keeps/{id}/redirected 用）
+    # ==============================
+    def mark_redirected(
+        self,
+        *,
+        keep_id: str,
+        user_id: str,
+    ) -> Keep:
+        """
+        外部ECへ遷移したことを記録する
+        redirected は最終状態
+        """
+
+        # --- fetch ---
+        keep = self.keep_repo.get_by_id_and_user(
+            keep_id=keep_id,
+            user_id=user_id,
+        )
+
+        if keep is None:
+            raise KeepValidationError("keep not found")
+        
+        # --- status guard ---
+        if keep.status != "purchase_intent":
+            raise KeepValidationError(
+                "invalid_status_transition",
+            )
+        
+        # --- update ---
+        now = datetime.now(timezone.utc)
+
+        self.keep_repo.mark_redirected(
+            keep_id=keep.id,
+            redirected_at=now,
+        )
+        keep.status = "redirected"
+
+        # --- event logging ---
+        self.keep_event_repo.create(
+            user_id=user_id,
+            keep_id=keep.id,
+            event_type="redirected",
+            payload=None,
+        )
+
+        return keep
