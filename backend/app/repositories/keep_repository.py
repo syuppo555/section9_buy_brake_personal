@@ -116,7 +116,8 @@ class KeepRepository:
                 {
                     Keep.status: "redirected",
                     Keep.redirected_at: redirected_at,
-                }
+                },
+                synchronize_session="fetch",
             )
         )
         self.db.commit()
