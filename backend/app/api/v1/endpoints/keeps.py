@@ -2,11 +2,10 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError  # ✅ 🍇追加
-from typing import List  # 未使用なら消してOK
 from uuid import UUID
 
 
-from app.schemas.keep import CreateKeepRequest, KeepResponse
+from app.schemas.keep import CreateKeepRequest, KeepResponse, KeepListItem
 from app.core.exceptions import KeepValidationError
 from app.api.deps import get_current_user, get_db
 from app.repositories.keep_repository import KeepRepository
@@ -79,7 +78,9 @@ def create_keep(
             detail="すでにKeep中です",
         )
 
-@router.get("",response_model=list[dict],
+@router.get(
+        "",
+        response_model=list[KeepListItem]
 )
 def get_keeps(
     db: Session = Depends(get_db),
@@ -88,6 +89,12 @@ def get_keeps(
     """
     ログインユーザーの keeps 一覧を取得する
     """
+    if current_user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="認証ユーザーを取得できません（current_user が None）",
+        )
+
     keep_service = KeepService(
         keep_repo=KeepRepository(db),
         keep_event_repo=KeepEventRepository(db),

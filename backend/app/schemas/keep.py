@@ -1,6 +1,7 @@
 #backend/app/schemas/keep.py
 from pydantic import BaseModel, Field
-from typing import Any
+from datetime import datetime
+from uuid import UUID
 
 
 class CreateKeepRequest(BaseModel):
@@ -21,3 +22,16 @@ class KeepResponse(BaseModel):
 
     class Config:
         from_attributes = True
+
+class KeepListItem(BaseModel):
+    """
+    keeps 一覧取得用レスポンス
+    """
+    id: UUID
+    status: str
+    product_name: str
+    price_yen: int
+    product_url: str
+    keep_until: datetime
+    is_expired: bool
+    remaining_seconds: int
