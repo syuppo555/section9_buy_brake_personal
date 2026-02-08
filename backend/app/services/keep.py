@@ -130,15 +130,21 @@ class KeepService:
         
         # --- double delete protection ---
         if keep.status == "deleted":
-            raise KeepValidationError("keep already deleted")
+            return keep_id
 
         # --- update ---
         now = datetime.now(timezone.utc)
 
-        self.keep_repo.mark_deleted(
+        updated = self.keep_repo.mark_deleted(
             keep_id=keep.id,
+            user_id=user_id,
             deleted_at=now,
         )
+
+        if updated == 0:
+            raise KeepValidationError("failed_to_delete_keep")
+
+        keep.status = "deleted"
 
         # --- event logging ---
         self.keep_event_repo.create(
@@ -282,10 +288,15 @@ class KeepService:
         # --- update ---
         now = datetime.now(timezone.utc)
 
-        self.keep_repo.mark_redirected(
+        updated = self.keep_repo.mark_redirected(
             keep_id=keep.id,
+            user_id=user_id,
             redirected_at=now,
         )
+
+        if updated == 0:
+            raise KeepValidationError("failed_to_update_keep")
+        
         keep.status = "redirected"
 
         # --- event logging ---
