@@ -53,10 +53,14 @@ class KeepRepository:
     ) -> list[Keep]:
         """
         指定ユーザーの keeps 一覧を取得する（DB操作のみ）
+        ※ deleted は一覧に含めない
         """
         return (
             self.db.query(Keep)
-            .filter(Keep.user_id == user_id)
+            .filter(
+                Keep.user_id == user_id,
+                Keep.status != "deleted",
+            )
             .order_by(Keep.created_at.desc())
             .all()
         )
