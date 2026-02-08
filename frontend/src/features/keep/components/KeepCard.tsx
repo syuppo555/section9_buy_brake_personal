@@ -4,22 +4,14 @@ import OutlineButton from "@/components/ui/OutlineButton";
 import { PRODUCT_NAME_MAX_LENGTH } from "@/constants/ui";
 import { truncateText } from "@/lib/text";
 import { ShoppingBag, Trash2 } from "lucide-react";
-import { postPurchaseIntent } from "../api";
+import { postPurchaseIntent, postRedirected } from "../api";
 import { Keep } from "../hooks/useKeeps";
 import KeepTimer from "./KeepTimer";
 
 type Props = {
   keep: Keep;
   onDelete: (id: string) => void;
-};
-
-/**
- * 表示用：文字数制限ユーティリティ
- * - maxLength を超えたら「…」を付ける
- */
-const truncate = (text: string, maxLength: number) => {
-  if (text.length <= maxLength) return text;
-  return text.slice(0, maxLength) + "…";
+  onPurchaseIntentSuccess: (id: string) => void;
 };
 
 /**
@@ -30,7 +22,7 @@ const truncate = (text: string, maxLength: number) => {
  *   - 期限後：クリック可能
  */
 
-export function KeepCard({ keep, onDelete }: Props) {
+export function KeepCard({ keep, onDelete, onPurchaseIntentSuccess }: Props) {
   // ① 期限後判定（MVP）
   const isAfterKeepUntil = keep.remaining_seconds <= 0;
 
@@ -38,6 +30,9 @@ export function KeepCard({ keep, onDelete }: Props) {
   const handlePurchaseIntent = async () => {
     try {
       await postPurchaseIntent(keep.id);
+
+      onPurchaseIntentSuccess(keep.id);
+
       alert("購入ページへ進めます"); //MVP
     } catch (err) {
       if (err instanceof Error && "status" in err) {
@@ -56,6 +51,20 @@ export function KeepCard({ keep, onDelete }: Props) {
 
       alert("エラーが発生しました");
     }
+  };
+
+  // ③ 外部EC遷移（redirected）
+  const handleRedirect = async () => {
+    if (keep.status !== "purchase_intent") return;
+
+    try {
+      await postRedirected(keep.id);
+    } catch (e) {
+      // ログ失敗しても購入導線は止めない（MVP割り切り）
+      console.error("postRedirected failed", e);
+    }
+
+    window.location.href = keep.product_url;
   };
 
   return (
@@ -84,16 +93,29 @@ export function KeepCard({ keep, onDelete }: Props) {
 
           {/* ボタン群 */}
           <div className="mt-2 flex gap-2">
-            {/* 購入に進む：常に表示 */}
-            <OutlineButton
-              onClick={isAfterKeepUntil ? handlePurchaseIntent : undefined}
-              disabled={!isAfterKeepUntil}
-            >
-              <div className="flex items-center gap-1 whitespace-nowrap text-purple-600">
-                <ShoppingBag size={16} />
-                <span>購入する</span>
-              </div>
-            </OutlineButton>
+            {/* 購入意思表示 */}
+            {keep.status === "keeping" && (
+              <OutlineButton
+                onClick={isAfterKeepUntil ? handlePurchaseIntent : undefined}
+                disabled={!isAfterKeepUntil}
+              >
+                <div className="flex items-center gap-1 whitespace-nowrap text-purple-600">
+                  <ShoppingBag size={16} />
+                  <span>購入する</span>
+                </div>
+              </OutlineButton>
+            )}
+
+            {/* Note: 現在は purchase_intent 後に直接「ECサイトへ進む」ボタンを表示しているが、将来的にはここで LLM 確認モーダル（/api/v1/llm/confirm）を挟む想定。 */}
+            {/* ECへ進む（purchase_intent 後のみ） */}
+            {keep.status === "purchase_intent" && (
+              <OutlineButton onClick={handleRedirect}>
+                <div className="flex items-center gap-1 whitespace-nowrap text-purple-600">
+                  <ShoppingBag size={16} />
+                  <span>サイトへ進む</span>
+                </div>
+              </OutlineButton>
+            )}
 
             {/* リリース */}
             <OutlineButton
