@@ -52,6 +52,7 @@ class KeepService:
         product_name: str,
         price_yen: int,
         product_url: str,
+        image_url: str | None,
         reason: str,
         keep_duration_hours: int,
     ) -> Keep:
@@ -86,6 +87,7 @@ class KeepService:
             product_name=product_name,
             price_yen=price_yen,
             product_url=product_url,
+            image_url=image_url,
             reason=reason,
         )
 
@@ -240,12 +242,13 @@ class KeepService:
             is_expired, remaining_seconds = self.calculate_expiration(keep)
 
             result.append({
-                "id": keep.id,
+                "id": str(keep.id),
                 "status": keep.status,
                 "product_name": keep.product_name,
+                "product_image_url": keep.image_url,
                 "price_yen": keep.price_yen,
                 "product_url": keep.product_url,
-                "keep_until": keep.keep_until,
+                "keep_until": keep.keep_until.isoformat(),
                 "is_expired": is_expired,
                 "remaining_seconds": remaining_seconds,
             })

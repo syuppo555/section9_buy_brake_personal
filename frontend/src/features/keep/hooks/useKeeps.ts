@@ -6,10 +6,13 @@ export type Keep = {
   product_name: string;
   price_yen: number;
   status: string;
-  is_expired: boolean;
-  remaining_seconds: number;
+
   product_image_url?: string;
   product_url: string;
+
+  keep_until: string; // ★ 追加
+  is_expired: boolean;
+  remaining_seconds: number;
 };
 
 export function useKeeps() {
