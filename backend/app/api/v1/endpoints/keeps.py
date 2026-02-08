@@ -203,7 +203,7 @@ def purchase_intent(
 )
 def mark_redirected(
     keep_id: UUID,
-    db:Session = Depends(get_db),
+    db: Session = Depends(get_db),
     current_user=Depends(get_current_user),
 ):
     """

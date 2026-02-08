@@ -82,15 +82,20 @@ class KeepRepository:
     def mark_deleted(
         self,
         *,
-        keep_id,
+        keep_id: str,
+        user_id: str,
         deleted_at: datetime,
-    ) -> None:
+    ) -> int:
         """
         Keep を論理削除する（status=deleted）
         """
-        (
+        result = (
             self.db.query(Keep)
-            .filter(Keep.id == keep_id)
+            .filter(
+                Keep.id == keep_id,
+                Keep.user_id == user_id,
+                Keep.status != "deleted",  # 冪等性
+            )
             .update(
                 {
                     Keep.status: "deleted",
@@ -98,20 +103,28 @@ class KeepRepository:
                 }
             )
         )
+
         self.db.commit()
+        return result
 
     def mark_redirected(
         self,
         *,
-        keep_id,
+        keep_id: str,
+        user_id: str,
         redirected_at: datetime,
-    ) -> None:
+    ) -> int:
         """
         Keep を redirected 状態にする（最終状態）
+        成功した行数を返す
         """
-        (
+        result = (
             self.db.query(Keep)
-            .filter(Keep.id == keep_id)
+            .filter(
+                Keep.id == keep_id,
+                Keep.user_id == user_id,
+                Keep.status == "purchase_intent",
+            )
             .update(
                 {
                     Keep.status: "redirected",
@@ -120,7 +133,9 @@ class KeepRepository:
                 synchronize_session="fetch",
             )
         )
+        
         self.db.commit()
+        return result
 
     def update_status(
         self, 
