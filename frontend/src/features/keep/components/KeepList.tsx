@@ -11,9 +11,10 @@ import { KeepCard } from "./KeepCard";
 type Props = {
   keeps: Keep[];
   onDelete: (id: string) => void;
+  onPurchaseIntentSuccess: (id: string) => void;
 };
 
-export default function KeepList({ keeps, onDelete }: Props) {
+export default function KeepList({ keeps, onDelete, onPurchaseIntentSuccess }: Props) {
   if (keeps.length === 0) {
     return <p className="text-sm text-gray-500">キープ中の商品はありません</p>;
   }
@@ -21,7 +22,12 @@ export default function KeepList({ keeps, onDelete }: Props) {
   return (
     <div className="flex flex-col gap-3">
       {keeps.map((keep) => (
-        <KeepCard key={keep.id} keep={keep} onDelete={onDelete} />
+        <KeepCard
+          key={keep.id}
+          keep={keep}
+          onDelete={onDelete}
+          onPurchaseIntentSuccess={onPurchaseIntentSuccess}
+        />
       ))}
     </div>
   );

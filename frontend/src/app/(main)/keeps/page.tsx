@@ -9,7 +9,11 @@ import KeepList from "@/features/keep/components/KeepList";
 import { useKeeps } from "@/features/keep/hooks/useKeeps";
 
 export default function KeepPage() {
-  const { keeps, loading, deleteKeep } = useKeeps();
+  const { keeps, loading, deleteKeep, setKeeps } = useKeeps();
+
+  const handlePurchaseIntentSuccess = (id: string) => {
+    setKeeps((prev) => prev.map((k) => (k.id === id ? { ...k, status: "purchase_intent" } : k)));
+  };
 
   return (
     <AppFrame>
@@ -20,7 +24,11 @@ export default function KeepPage() {
         {loading ? (
           <p className="text-sm text-gray-500">読み込み中...</p>
         ) : (
-          <KeepList keeps={keeps} onDelete={deleteKeep} />
+          <KeepList
+            keeps={keeps}
+            onDelete={deleteKeep}
+            onPurchaseIntentSuccess={handlePurchaseIntentSuccess}
+          />
         )}
       </div>
 

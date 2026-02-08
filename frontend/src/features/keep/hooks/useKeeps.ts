@@ -9,6 +9,7 @@ export type Keep = {
   is_expired: boolean;
   remaining_seconds: number;
   product_image_url?: string;
+  product_url: string;
 };
 
 export function useKeeps() {
@@ -75,5 +76,6 @@ export function useKeeps() {
     keeps,
     loading,
     deleteKeep,
+    setKeeps,
   };
 }
