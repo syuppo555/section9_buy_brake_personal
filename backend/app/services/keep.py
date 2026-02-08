@@ -269,6 +269,10 @@ class KeepService:
         if keep is None:
             raise KeepValidationError("keep not found")
         
+        # --- idempotency ---
+        if keep.status == "redirected":
+            return keep
+        
         # --- status guard ---
         if keep.status != "purchase_intent":
             raise KeepValidationError(
