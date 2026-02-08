@@ -56,15 +56,23 @@ export function KeepCard({ keep, onDelete, onPurchaseIntentSuccess }: Props) {
   // ③ 外部EC遷移（redirected）
   const handleRedirect = async () => {
     if (keep.status !== "purchase_intent") return;
+    if (!keep.product_url) return;
 
+    // ① ユーザー操作と同期して別タブを開く
+    const newWindow = window.open(
+      keep.product_url,
+      "_blank",
+      "noopener,noreferrer"
+    );
+    
     try {
+      // ② ログ送信（UXはブロックしない）
       await postRedirected(keep.id);
     } catch (e) {
-      // ログ失敗しても購入導線は止めない（MVP割り切り）
+      // ログ失敗してもUXは止めない
       console.error("postRedirected failed", e);
     }
 
-    window.open(keep.product_url, "_blank", "noopener,noreferrer");
   };
 
   return (
