@@ -64,7 +64,7 @@ export function KeepCard({ keep, onDelete, onPurchaseIntentSuccess }: Props) {
       console.error("postRedirected failed", e);
     }
 
-    window.location.href = keep.product_url;
+    window.open(keep.product_url, "_blank", "noopener,noreferrer");
   };
 
   return (
@@ -95,10 +95,7 @@ export function KeepCard({ keep, onDelete, onPurchaseIntentSuccess }: Props) {
           <div className="mt-2 flex gap-2">
             {/* 購入意思表示 */}
             {keep.status === "keeping" && (
-              <OutlineButton
-                onClick={isAfterKeepUntil ? handlePurchaseIntent : undefined}
-                disabled={!isAfterKeepUntil}
-              >
+              <OutlineButton onClick={handlePurchaseIntent} disabled={!isAfterKeepUntil}>
                 <div className="flex items-center gap-1 whitespace-nowrap text-purple-600">
                   <ShoppingBag size={16} />
                   <span>購入する</span>
