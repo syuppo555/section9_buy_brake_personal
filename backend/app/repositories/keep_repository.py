@@ -20,6 +20,7 @@ class KeepRepository:
         product_name: str,
         price_yen: int,
         product_url: str,
+        image_url: str | None,
         reason: str,
     ) -> Keep:
         """
@@ -37,6 +38,7 @@ class KeepRepository:
             product_name=product_name,
             price_yen=price_yen,
             product_url=product_url,
+            image_url=image_url,
             reason=reason,
         )
 

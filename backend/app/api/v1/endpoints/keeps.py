@@ -51,6 +51,7 @@ def create_keep(
             product_name=request.product_name,
             price_yen=request.price_yen,
             product_url=request.product_url,
+            image_url=request.image_url,
             reason=request.reason,
             keep_duration_hours=request.keep_duration_hours,
         )
