@@ -3,6 +3,10 @@ from sqlalchemy.orm import Session
 from datetime import datetime
 from app.models.keep import Keep
 
+# Repository 内で使用する Keep のステータス定数
+KEEP_STATUS_DELETED = "deleted"
+KEEP_STATUS_PURCHASE_INTENT = "purchase_intent"
+KEEP_STATUS_REDIRECTED = "redirected"
 
 class KeepRepository:
     def __init__(self, db: Session):
@@ -61,7 +65,7 @@ class KeepRepository:
             self.db.query(Keep)
             .filter(
                 Keep.user_id == user_id,
-                Keep.status != "deleted",
+                Keep.status != KEEP_STATUS_DELETED,
             )
             .order_by(Keep.created_at.desc())
             .all()
@@ -81,6 +85,7 @@ class KeepRepository:
             .filter(
                 Keep.id == keep_id,
                 Keep.user_id == user_id,
+                Keep.status != KEEP_STATUS_DELETED,
             )
             .first()
         )
@@ -100,7 +105,7 @@ class KeepRepository:
             .filter(
                 Keep.id == keep_id,
                 Keep.user_id == user_id,
-                Keep.status != "deleted",  # 冪等性
+                Keep.status != KEEP_STATUS_DELETED,  # 冪等性
             )
             .update(
                 {
@@ -129,11 +134,11 @@ class KeepRepository:
             .filter(
                 Keep.id == keep_id,
                 Keep.user_id == user_id,
-                Keep.status == "purchase_intent",
+                Keep.status == KEEP_STATUS_PURCHASE_INTENT,
             )
             .update(
                 {
-                    Keep.status: "redirected",
+                    Keep.status: KEEP_STATUS_REDIRECTED,
                     Keep.redirected_at: redirected_at,
                 },
                 synchronize_session="fetch",
