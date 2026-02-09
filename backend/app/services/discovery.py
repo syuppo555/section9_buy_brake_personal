@@ -7,7 +7,7 @@ from __future__ import annotations
 from typing import Any, Dict, List
 
 from app.external.rakuten import RakutenApiError, search_ichiba_items, search_ichiba_items_by_item_code
-from app.schemas.product import ProductSearchResponse, ProductSummary
+from app.schemas.product import ProductSearchResponse, ProductSummary, ProductDetail
 
 
 def _pick_first_image_url(item: Dict[str, Any]) -> str | None:
