@@ -186,7 +186,7 @@ def purchase_intent(
                     reason=e.reason,
                     keep_until=e.keep_until,
                     message="キープ期限前のため、まだ購入できません。",
-                ).model_dump(),
+                ).model_dump(mode="json"),
             )
 
         # その他の業務エラー（将来拡張用）

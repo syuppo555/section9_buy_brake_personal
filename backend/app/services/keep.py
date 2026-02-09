@@ -2,7 +2,7 @@
 """
 Keep Service 重要ルール（最重要）
 
-この Service は「キープ昨日の唯一の判断基準（Single Source ot Truth）」です。
+この Service は「キープ昨日の唯一の判断基準（Single Source of Truth）」です。
 keep に関するすべての挙動・制御は、必ずこの Service 層で決定します。
 
 【基本ルール】
