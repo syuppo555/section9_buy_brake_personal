@@ -15,6 +15,26 @@ type Props = {
 };
 
 /**
+ * 403 LockedResponse から表示用メッセージを取り出す
+ * - 対象外のエラーは null を返す
+ */
+function extractLockedMessage(err: unknown): string | null {
+  if (!(err instanceof Error)) return null;
+  if (!("status" in err)) return null;
+
+  const e = err as Error & { status: number; body?: unknown };
+
+  if (e.status !== 403) return null;
+  if (!e.body || typeof e.body !== "object") return null;
+
+  if ("message" in e.body && typeof (e.body as { message?: unknown }).message === "string") {
+    return (e.body as { message: string }).message;
+  }
+
+  return "ロックされています";
+}
+
+/**
  * キープ1件分のカード表示
  * - 共通UI: Card を使用
  * - 購入ボタンは常に表示
@@ -35,18 +55,10 @@ export function KeepCard({ keep, onDelete, onPurchaseIntentSuccess }: Props) {
 
       alert("購入ページへ進めます"); //MVP
     } catch (err) {
-      if (err instanceof Error && "status" in err) {
-        const e = err as Error & {
-          status: number;
-          body?: unknown;
-        };
-
-        if (e.status === 403 && e.body && typeof e.body === "object") {
-          const message =
-            "message" in e.body ? (e.body as { message?: string }).message : "ロックされています";
-          alert(message ?? "ロックされています");
-          return;
-        }
+      const lockedMessage = extractLockedMessage(err);
+      if (lockedMessage) {
+        alert(lockedMessage);
+        return;
       }
 
       alert("エラーが発生しました");
@@ -58,21 +70,20 @@ export function KeepCard({ keep, onDelete, onPurchaseIntentSuccess }: Props) {
     if (keep.status !== "purchase_intent") return;
     if (!keep.product_url) return;
 
-    // ① ユーザー操作と同期して別タブを開く
-    const newWindow = window.open(
-      keep.product_url,
-      "_blank",
-      "noopener,noreferrer"
-    );
-    
-    try {
-      // ② ログ送信（UXはブロックしない）
-      await postRedirected(keep.id);
-    } catch (e) {
-      // ログ失敗してもUXは止めない
-      console.error("postRedirected failed", e);
+    // ✅ ポップアップブロック対策：ユーザー操作と同期して先にタブを開く
+    const newWindow = window.open(keep.product_url, "_blank", "noopener,noreferrer");
+
+    if (!newWindow) {
+      alert("ポップアップがブロックされました。ブラウザ設定をご確認ください。");
+      return;
     }
 
+    try {
+      // ✅ ログ送信はベストエフォート（UXは止めない）
+      await postRedirected(keep.id);
+    } catch (e) {
+      console.error("postRedirected failed", e);
+    }
   };
 
   return (
@@ -83,6 +94,8 @@ export function KeepCard({ keep, onDelete, onPurchaseIntentSuccess }: Props) {
           src={keep.product_image_url || "/placeholder.png"}
           alt={keep.product_name}
           className="h-20 w-20 rounded-md object-cover"
+          loading="lazy"
+          decoding="async"
         />
 
         {/* 情報 */}
@@ -114,7 +127,7 @@ export function KeepCard({ keep, onDelete, onPurchaseIntentSuccess }: Props) {
             {/* Note: 現在は purchase_intent 後に直接「ECサイトへ進む」ボタンを表示しているが、将来的にはここで LLM 確認モーダル（/api/v1/llm/confirm）を挟む想定。 */}
             {/* ECへ進む（purchase_intent 後のみ） */}
             {keep.status === "purchase_intent" && (
-              <OutlineButton onClick={handleRedirect}>
+              <OutlineButton onClick={handleRedirect} aria-label="外部ECサイトを別タブで開きます">
                 <div className="flex items-center gap-1 whitespace-nowrap text-purple-600">
                   <ShoppingBag size={16} />
                   <span>サイトへ進む</span>
