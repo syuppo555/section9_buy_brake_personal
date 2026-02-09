@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, List
 
-from app.external.rakuten import RakutenApiError, search_ichiba_items
+from app.external.rakuten import RakutenApiError, search_ichiba_items, search_ichiba_items_by_item_code
 from app.schemas.product import ProductSearchResponse, ProductSummary
 
 
@@ -26,6 +26,25 @@ def _pick_first_image_url(item: Dict[str, Any]) -> str | None:
         return first.get("imageUrl")
 
     return None
+
+
+def _pick_image_urls(item: Dict[str, Any]) -> List[str]:
+    """
+    詳細用：画像URLをできるだけ全部拾う（無ければ空配列）
+    """
+    urls = item.get("mediumImageUrls") or item.get("smallImageUrls") or item.get("imageUrls")
+    if not urls or not isinstance(urls, list):
+        return []
+
+    results: List[str] = []
+    for u in urls:
+        if isinstance(u, dict):
+            url = u.get("imageUrl")
+            if isinstance(url, str) and url.strip():
+                results.append(url.strip())
+        elif isinstance(u, str) and u.strip():
+            results.append(u.strip())
+    return results
 
 
 def search_products_rakuten(q: str, page: int, page_size: int) -> ProductSearchResponse:
@@ -81,4 +100,38 @@ def search_products_rakuten(q: str, page: int, page_size: int) -> ProductSearchR
         page=page,
         pageSize=page_size,
         total=total,
+    )
+
+
+def get_product_detail_rakuten(external_product_id: str) -> ProductDetail:
+    """
+    楽天の商品詳細（MVP）
+    - 検索一覧で返した external_product_id をそのまま受け取り、同じ商品を1件返す
+    """
+    raw = search_ichiba_items_by_item_code(item_code=external_product_id)
+
+    items_raw = raw.get("Items") or []
+    if not items_raw:
+        # 404相当（上の層でHTTPException 404にする）
+        raise RakutenApiError(f"Rakuten item not found: itemCode={external_product_id}")
+
+    item = (items_raw[0] or {}).get("Item") or {}
+
+    name = str(item.get("itemName", "")).strip()
+    url = str(item.get("itemUrl", "")).strip()
+    price_yen = int(item.get("itemPrice", 0) or 0)
+
+    # 必須が欠けたら「詳細として成立しない」のでエラー
+    if not name or not url:
+        raise RakutenApiError("Rakuten item has missing required fields (itemName/itemUrl)")
+
+    return ProductDetail(
+        source="rakuten",
+        external_product_id=str(item.get("itemCode", external_product_id)).strip(),
+        product_name=name,
+        price_yen=price_yen,
+        product_url=url,
+        image_urls=_pick_image_urls(item),
+        shop_name=item.get("shopName"),
+        description=item.get("itemCaption"),  # 説明文（nullable想定）
     )
