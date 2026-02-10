@@ -40,6 +40,6 @@ class ProductDetail(BaseModel):
     product_name: str
     price_yen: int
     product_url: str
-    image_urls: List[str] = []
+    image_urls: List[str] = Field(default_factory=list)
     shop_name: Optional[str] = None
     description: Optional[str] = None
