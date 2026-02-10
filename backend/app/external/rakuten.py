@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import os
+import socket
 import urllib.parse
 import urllib.request
 from typing import Any, Dict
@@ -114,7 +115,7 @@ def search_ichiba_items_by_item_code(item_code: str) -> Dict[str, Any]:
             msg += f" body={error_body[:300]}"
         raise RakutenApiError(msg) from e
 
-    except (URLError, json.JSONDecodeError, TimeoutError) as e:
+    except (URLError, socket.timeout, json.JSONDecodeError, TimeoutError) as e:
         raise RakutenApiError(f"Rakuten API non-HTTP error: {type(e).__name__}: {e}") from e
 
     except Exception as e:
