@@ -191,7 +191,7 @@ export const OutcomeSummaryPage = () => {
                   <p className="mt-1 text-sm font-semibold text-emerald-600">を守りました！</p>
 
                   <p className="mt-2 text-xs text-gray-500">
-                    削除した商品：
+                    リリースした商品：
                     <span className="font-semibold"> {summary.deleted_count}</span> 件
                   </p>
                 </div>
@@ -205,7 +205,7 @@ export const OutcomeSummaryPage = () => {
           <div className="space-y-2">
             <div>
               <p className="text-sm font-semibold text-slate-900">過去7日間の推移</p>
-              <p className="text-xs text-gray-500">削除件数（0件の日も表示）</p>
+              <p className="text-xs text-gray-500">リリース件数（0件の日も表示）</p>
             </div>
 
             {!weekly ? (

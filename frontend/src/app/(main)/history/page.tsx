@@ -69,11 +69,11 @@ export default function HistoryPage() {
               </div>
             </Card>
 
-            {/* カード②：最近削除した商品 */}
+            {/* カード②：最近リリースした商品 */}
             <Card className="border border-purple-200">
               <div className="space-y-3">
                 <div>
-                  <div className="text-sm font-semibold text-gray-800">最近削除した商品</div>
+                  <div className="text-sm font-semibold text-gray-800">最近リリースした商品</div>
                   <div className="text-xs text-purple-600">最新10件の履歴</div>
                 </div>
 
@@ -90,7 +90,7 @@ export default function HistoryPage() {
                           <div className="text-sm font-semibold text-green-600">
                             ¥{formatYen(item.priceYen)}
                           </div>
-                          <div className="text-xs text-gray-500">削除</div>
+                          <div className="text-xs text-gray-500">リリース</div>
                         </div>
                       </div>
                     </div>
