@@ -127,6 +127,8 @@ def get_product_detail_rakuten(external_product_id: str) -> ProductDetail:
 
     return ProductDetail(
         source="rakuten",
+        # external_product_id は search API と同じ itemCode を返す前提
+        # （検索一覧 → 詳細画面でIDが一致することを保証するため）
         external_product_id=str(item.get("itemCode", external_product_id)).strip(),
         product_name=name,
         price_yen=price_yen,
