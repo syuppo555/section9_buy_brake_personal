@@ -2,6 +2,7 @@
 // ここは「バックエンドに問い合わせてデータを取る場所」だよ
 
 import type { ProductSearchResponse, Provider } from "./types";
+import type { ProductDetail } from "./types";
 
 type SearchParams = {
   q: string;
@@ -40,5 +41,29 @@ export async function searchProducts(params: SearchParams): Promise<ProductSearc
   }
 
   const data = (await res.json()) as ProductSearchResponse;
+  return data;
+}
+
+export async function getProductDetail(externalProductId: string): Promise<ProductDetail> {
+  if (!API_BASE_URL) {
+    throw new Error("NEXT_PUBLIC_API_BASE_URL が未設定です（例: http://localhost:8000）");
+  }
+
+  // external_product_id は ":" などが入るのでURL用にエンコードして安全にする
+  const encoded = encodeURIComponent(externalProductId);
+
+  const url = new URL(`/api/v1/products/${encoded}`, API_BASE_URL);
+
+  const res = await fetch(url.toString(), {
+    method: "GET",
+    headers: { "Content-Type": "application/json" },
+  });
+
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    throw new Error(`商品詳細APIエラー: ${res.status} ${res.statusText} ${text}`);
+  }
+
+  const data = (await res.json()) as ProductDetail;
   return data;
 }
