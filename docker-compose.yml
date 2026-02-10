@@ -7,12 +7,18 @@ services:
     volumes:
       - ./frontend:/app
       - /app/node_modules
+      - frontend_next_cache:/app/.next
     env_file:
-    - .env
+      - .env
     environment:
       NEXT_DISABLE_TURBOPACK: "1"
+      CHOKIDAR_USEPOLLING: "true"
+      CHOKIDAR_INTERVAL: "300"
+      WATCHPACK_POLLING: "true"
+      WATCHPACK_POLLING_INTERVAL: "300"
     depends_on:
       - backend
+    command: sh -lc "npm exec -- next dev --webpack -H 0.0.0.0 -p 3000"
 
   backend:
     container_name: buy-brake-backend
@@ -40,3 +46,4 @@ services:
 
 volumes:
   postgres_data:
+  frontend_next_cache:
