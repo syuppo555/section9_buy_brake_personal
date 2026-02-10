@@ -73,6 +73,11 @@ export function KeepCard({ keep, onDelete, onPurchaseIntentSuccess }: Props) {
     // ✅ ポップアップブロック対策：ユーザー操作と同期して先にタブを開く
     const newWindow = window.open(keep.product_url, "_blank", "noopener,noreferrer");
 
+    // 古いブラウザ向けの安全対策（念のため）
+    if (newWindow) {
+      newWindow.opener = null;
+    }
+
     if (!newWindow) {
       alert("ポップアップがブロックされました。ブラウザ設定をご確認ください。");
       return;
@@ -92,7 +97,7 @@ export function KeepCard({ keep, onDelete, onPurchaseIntentSuccess }: Props) {
         {/* 画像 */}
         <img
           src={keep.product_image_url || "/placeholder.png"}
-          alt={keep.product_name}
+          alt={keep.product_name || "商品画像"}
           className="h-20 w-20 rounded-md object-cover"
           loading="lazy"
           decoding="async"
