@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, List
 
-from app.external.rakuten import RakutenApiError, search_ichiba_items, search_ichiba_items_by_item_code
+from app.external.rakuten import RakutenApiError, RakutenNotFoundError, search_ichiba_items, search_ichiba_items_by_item_code
 from app.schemas.product import ProductSearchResponse, ProductSummary, ProductDetail
 
 
@@ -112,8 +112,8 @@ def get_product_detail_rakuten(external_product_id: str) -> ProductDetail:
 
     items_raw = raw.get("Items") or []
     if not items_raw:
-        # 404相当（上の層でHTTPException 404にする）
-        raise RakutenApiError(f"Rakuten item not found: itemCode={external_product_id}")
+        # ✅ 商品が存在しないことを「例外の種類」で表現する
+        raise RakutenNotFoundError(f"Rakuten item not found: itemCode={external_product_id}")
 
     item = (items_raw[0] or {}).get("Item") or {}
 

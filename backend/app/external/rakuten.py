@@ -16,7 +16,12 @@ RAKUTEN_ICHIBA_ITEM_SEARCH_URL = "https://app.rakuten.co.jp/services/api/IchibaI
 
 
 class RakutenApiError(Exception):
-    # 楽天APIの失敗を表す例外（上の層でHTTPエラーに変換する）
+    # 楽天API共通エラー（上の層でHTTPエラーに変換する）
+    pass
+
+
+class RakutenNotFoundError(RakutenApiError):
+    # 楽天APIで商品が見つからない場合（専用例外）
     pass
 
 

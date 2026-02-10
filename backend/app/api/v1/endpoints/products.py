@@ -9,7 +9,7 @@ from fastapi import APIRouter, HTTPException, Query
 # from fastapi import Depends
 # from app.api.deps import get_current_user
 
-from app.external.rakuten import RakutenApiError
+from app.external.rakuten import RakutenApiError, RakutenNotFoundError
 from app.schemas.product import ProductSearchResponse, ProductDetail
 from app.services.discovery import search_products_rakuten, get_product_detail_rakuten
 
@@ -50,9 +50,11 @@ def get_product_detail(
 
     try:
         return get_product_detail_rakuten(external_product_id=external_product_id)
-    except RakutenApiError as e:
-        msg = str(e)
-        # 見つからない系は 404 に寄せる（文言はサービス層から来る）
-        if "not found" in msg:
-            raise HTTPException(status_code=404, detail=msg)
-        raise HTTPException(status_code=502, detail=msg)
+
+    except RakutenNotFoundError:
+        # ✅ 見つからない → 404（文言は短く）
+        raise HTTPException(status_code=404, detail="商品が見つかりません")
+
+    except RakutenApiError:
+        # ✅ 外部API起因 → 502（文言は短く）
+        raise HTTPException(status_code=502, detail="外部サービス取得エラー")
