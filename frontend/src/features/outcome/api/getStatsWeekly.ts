@@ -1,5 +1,5 @@
 // frontend/src/features/outcome/api/getStatsWeekly.ts
-
+// バックエンドとフロントの橋渡し役のファイル
 export type WeeklyStatItem = {
   day: string; // "YYYY-MM-DD"
   deleted_count: number;
