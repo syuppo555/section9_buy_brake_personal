@@ -21,7 +21,11 @@ export type AuthCtx = {
   signUpWithEmail(email: string, password: string): Promise<User>;
   signOut(): Promise<void>;
 
-  /** 必要なら forceRefresh=true で強制更新 */
+  /**
+   * ID Token を取得する。
+   * - 未ログイン時は例外を投げる（呼び出し側で try/catch する）
+   * - forceRefresh=true で強制更新
+   */
   getIdToken(forceRefresh?: boolean): Promise<string>;
 };
 
@@ -38,20 +42,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const unsub = onAuthStateChanged(auth, async (u) => {
       if (!alive) return;
 
+      // まずユーザーを反映
       setUser(u);
 
-      // 未ログイン
+      // token は "ユーザーがいる場合だけ" 取得。無ければ null。
       if (!u) {
         setIdToken(null);
         setLoading(false);
         return;
       }
 
-      // ログイン済み：最初に token を確実に取得してから loading を落とす
       try {
         const token = await u.getIdToken();
         if (!alive) return;
         setIdToken(token);
+      } catch (e) {
+        // token 取得に失敗した場合は安全側に倒す
+        if (!alive) return;
+        setIdToken(null);
       } finally {
         if (alive) setLoading(false);
       }
@@ -80,6 +88,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       async signUpWithEmail(email: string, password: string) {
         const cred = await createUserWithEmailAndPassword(auth, email, password);
+        // 新規登録直後も token/state を揃える（未使用でも中途半端にしない）
         const token = await cred.user.getIdToken();
         setUser(cred.user);
         setIdToken(token);
@@ -94,7 +103,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       async getIdToken(forceRefresh: boolean = false) {
         const u = auth.currentUser ?? user;
-        if (!u) throw new Error("Not signed in");
+        if (!u) {
+          // 呼び出し側で try/catch する前提
+          throw new Error("Not signed in");
+        }
         const token = await u.getIdToken(forceRefresh);
         setIdToken(token); // 常に最新を保持
         return token;
