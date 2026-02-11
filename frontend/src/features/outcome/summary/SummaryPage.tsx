@@ -150,20 +150,6 @@ export const OutcomeSummaryPage = () => {
             ) : (
               <div className="space-y-3">
                 {/* 開発用：Tier切替ボタン（確認が終わったら消す/スイッチOFF） */}
-                <div className="flex flex-wrap gap-2">
-                  {PIGGYBANK_TIERS.map((t) => (
-                    <button
-                      key={t}
-                      type="button"
-                      onClick={() => setMockTier(t)}
-                      className={`rounded-full px-3 py-1 text-xs font-semibold transition
-        ${mockTier === t ? "bg-purple-600 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}
-      `}
-                    >
-                      Tier: {t}
-                    </button>
-                  ))}
-                </div>
 
                 <div>
                   <p className="text-xs font-semibold text-gray-500">あなたの貯金箱レベル</p>
@@ -191,7 +177,7 @@ export const OutcomeSummaryPage = () => {
                   <p className="mt-1 text-sm font-semibold text-emerald-600">を守りました！</p>
 
                   <p className="mt-2 text-xs text-gray-500">
-                    削除した商品：
+                    リリースした商品：
                     <span className="font-semibold"> {summary.deleted_count}</span> 件
                   </p>
                 </div>
@@ -205,7 +191,7 @@ export const OutcomeSummaryPage = () => {
           <div className="space-y-2">
             <div>
               <p className="text-sm font-semibold text-slate-900">過去7日間の推移</p>
-              <p className="text-xs text-gray-500">削除件数（0件の日も表示）</p>
+              <p className="text-xs text-gray-500">リリース件数（0件の日も表示）</p>
             </div>
 
             {!weekly ? (
