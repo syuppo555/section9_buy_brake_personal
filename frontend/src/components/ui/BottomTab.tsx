@@ -1,4 +1,6 @@
 // components/ui/BottomTab.tsx
+"use client";
+
 import { Clock, Heart, PiggyBank, Search } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import BottomTabItem from "./BottomTabItem";

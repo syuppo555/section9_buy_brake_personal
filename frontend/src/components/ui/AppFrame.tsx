@@ -17,6 +17,7 @@ export default function AppFrame({ children }: { children: ReactNode }) {
     <div className="min-h-screen flex items-center justify-center bg-gray-100">
       <div
         className="
+            relative
             flex flex-col
             h-[956px] w-[440px]      /* スマホサイズ固定 */
             rounded-[32px]          /* 角丸（スマホ感） */
