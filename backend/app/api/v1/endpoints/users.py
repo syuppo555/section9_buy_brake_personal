@@ -51,6 +51,8 @@ def _get_or_create_user(db: Session, firebase_uid: str, email: str | None) -> Us
     """
     firebase_uid をキーに User を取得。なければ作成。
     user_repository.py を触らない制約のため、ここで同期ORM操作を完結させる。
+    将来的にはRepository層に同期版 upsert（get_or_create / upsert_from_firebase 等）を実装し、
+      API層はRepository経由でのみDB操作する形に整理する（この直ORM操作は撤去する）。
     """
     q = select(User).where(User.firebase_uid == firebase_uid)
     user = db.execute(q).scalar_one_or_none()
