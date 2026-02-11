@@ -4,9 +4,8 @@
 import Card from "@/components/ui/Card";
 import OutlineButton from "@/components/ui/OutlineButton";
 import PrimaryButton from "@/components/ui/PrimaryButton";
-import { deleteKeep, postPurchaseIntent, postRedirected } from "@/features/keep/api";
+import { postPurchaseIntent, postRedirected } from "@/features/keep/api";
 import { useKeeps } from "@/features/keep/hooks/useKeeps";
-import { useSearchParams } from "next/navigation";
 
 function extractLockedMessage(err: unknown): string | null {
   if (!(err instanceof Error)) return null;
@@ -22,20 +21,19 @@ function extractLockedMessage(err: unknown): string | null {
   return "ロックされています";
 }
 
+type Keep = ReturnType<typeof useKeeps>["keeps"][number];
+
 export default function ConfirmContent({
+  keep,
   onConfirmSuccess,
   onCancel,
+  onDelete,
 }: {
+  keep: Keep;
   onConfirmSuccess: () => void;
   onCancel: (priceYen: number) => void;
+  onDelete: (id: string) => Promise<void>;
 }) {
-  const searchParams = useSearchParams();
-  const keepId = searchParams.get("keepId");
-  const { keeps } = useKeeps();
-
-  const keep = keeps.find((k) => k.id === keepId);
-  if (!keep) return null;
-
   const handleYes = async () => {
     try {
       await postPurchaseIntent(keep.id);
@@ -55,7 +53,7 @@ export default function ConfirmContent({
   };
 
   const handleNo = async () => {
-    await deleteKeep(keep.id);
+    await onDelete(keep.id);
     onCancel(keep.price_yen);
   };
 

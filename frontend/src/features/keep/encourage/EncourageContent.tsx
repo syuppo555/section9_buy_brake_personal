@@ -4,20 +4,16 @@
 import Card from "@/components/ui/Card";
 import OutlineButton from "@/components/ui/OutlineButton";
 import PrimaryButton from "@/components/ui/PrimaryButton";
-import { useSearchParams } from "next/navigation";
 
 export default function EncourageContent({
+  priceYen,
   onClose,
   onGoSummary,
 }: {
+  priceYen: number;
   onClose: () => void;
   onGoSummary: () => void;
 }) {
-  const searchParams = useSearchParams();
-
-  // 🔐 遷移時に渡された「守れた金額」だけを使う
-  const savedAmount = Number(searchParams.get("priceYen") ?? 0);
-
   return (
     <Card className="w-full border border-purple-200">
       <div className="space-y-3 text-center">
@@ -32,9 +28,7 @@ export default function EncourageContent({
         {/* 💰 成果表示 */}
         <div className="rounded-xl bg-slate-50 px-3 py-2">
           <div className="text-xs text-slate-600">今回守れた金額</div>
-          <div className="mt-1 text-lg font-bold text-purple-600">
-            ¥{savedAmount.toLocaleString()}
-          </div>
+          <div className="mt-1 text-lg font-bold text-purple-600">¥{priceYen.toLocaleString()}</div>
         </div>
 
         <PrimaryButton onClick={onGoSummary}>節約統計を見る</PrimaryButton>

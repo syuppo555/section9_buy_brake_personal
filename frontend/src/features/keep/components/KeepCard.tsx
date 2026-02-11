@@ -38,7 +38,7 @@ export function KeepCard({ keep, onDelete }: Props) {
 
   /**
    * 🗑 リリース
-   * → 削除して encourage モーダルへ
+   * → encourage モーダルへ
    */
   const handleReleaseClick = async () => {
     await onDelete(keep.id);
