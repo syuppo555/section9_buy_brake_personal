@@ -1,3 +1,4 @@
+# backend/app/api/v1/endpoints/users.py
 from __future__ import annotations
 
 from typing import Any, Mapping, Optional
@@ -25,6 +26,25 @@ def _pick(mapping_or_obj: Any, key: str) -> Optional[str]:
         return v if isinstance(v, str) and v else None
     v = getattr(mapping_or_obj, key, None)
     return v if isinstance(v, str) and v else None
+
+
+def _resolve_auth_identity(current_user: Any) -> tuple[Optional[str], Optional[str]]:
+    """
+    互換レイヤー:
+      - 将来: current_user が {"uid": "...", "email": "..."} を返す（Firebase検証後）
+      - 現在: current_user が User(firebase_uid=...) を返す（devスタブ）
+    のどちらでも動くように uid/firebase_uid を吸収する。
+
+    戻り値:
+      (firebase_uid, email)
+    """
+    # ✅ 将来の本命: uid
+    uid = _pick(current_user, "uid")
+    # ✅ 現在のスタブ: firebase_uid
+    firebase_uid = uid or _pick(current_user, "firebase_uid")
+    # email は dict でも User.email でも拾える
+    email = _pick(current_user, "email")
+    return firebase_uid, email
 
 
 def _get_or_create_user(db: Session, firebase_uid: str, email: str | None) -> User:
@@ -65,8 +85,7 @@ def get_me(
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user),
 ):
-    firebase_uid = _pick(current_user, "uid")
-    email = _pick(current_user, "email")
+    firebase_uid, email = _resolve_auth_identity(current_user)
 
     if not firebase_uid:
         raise HTTPException(
@@ -86,8 +105,7 @@ def patch_me(
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user),
 ):
-    firebase_uid = _pick(current_user, "uid")
-    email = _pick(current_user, "email")
+    firebase_uid, email = _resolve_auth_identity(current_user)
 
     if not firebase_uid:
         raise HTTPException(
