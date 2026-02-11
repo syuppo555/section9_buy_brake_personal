@@ -9,9 +9,9 @@ from fastapi import APIRouter, HTTPException, Query
 # from fastapi import Depends
 # from app.api.deps import get_current_user
 
-from app.external.rakuten import RakutenApiError
-from app.schemas.product import ProductSearchResponse
-from app.services.discovery import search_products_rakuten
+from app.external.rakuten import RakutenApiError, RakutenNotFoundError
+from app.schemas.product import ProductSearchResponse, ProductDetail
+from app.services.discovery import search_products_rakuten, get_product_detail_rakuten
 
 router = APIRouter()
 
@@ -37,3 +37,24 @@ def search_products(
         return search_products_rakuten(q=q, page=page, page_size=pageSize)
     except RakutenApiError as e:
         raise HTTPException(status_code=502, detail=str(e))
+
+
+@router.get("/{external_product_id}", response_model=ProductDetail)
+def get_product_detail(
+    external_product_id: str,
+    source: str = Query("rakuten", description="将来拡張用。いまはrakuten固定"),
+) -> ProductDetail:
+    # ✅ MVPでは source=rakuten だけ対応
+    if source != "rakuten":
+        raise HTTPException(status_code=400, detail="Only source=rakuten is supported for now")
+
+    try:
+        return get_product_detail_rakuten(external_product_id=external_product_id)
+
+    except RakutenNotFoundError:
+        # ✅ 見つからない → 404（文言は短く）
+        raise HTTPException(status_code=404, detail="商品が見つかりません")
+
+    except RakutenApiError:
+        # ✅ 外部API起因 → 502（文言は短く）
+        raise HTTPException(status_code=502, detail="外部サービス取得エラー")
