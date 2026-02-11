@@ -55,8 +55,11 @@ export async function searchProducts(params: SearchParams): Promise<ProductSearc
 }
 
 export async function getProductDetail(externalProductId: string): Promise<ProductDetail> {
-  // external_product_id は ":" などが入るのでURL用にエンコードして安全にする
-  const encoded = encodeURIComponent(externalProductId);
+  // ✅ external_product_id はURLで渡す時点で既に %3A のようにエンコード済みで来ることがある
+  // ✅ そのまま encodeURIComponent すると %253A になり「二重エンコード」で別ID扱いになる
+  // → いったん decode してから、1回だけ encode する
+  const normalized = decodeURIComponent(externalProductId);
+  const encoded = encodeURIComponent(normalized);
 
   const url = new URL(`/api/v1/products/${encoded}`, getBaseUrl());
 
@@ -72,3 +75,12 @@ export async function getProductDetail(externalProductId: string): Promise<Produ
 
   return (await res.json()) as ProductDetail;
 }
+
+/*
+  🔽 認証が通ったらどうする？
+  - もし商品詳細APIを認証必須にするなら、ここで Authorization ヘッダーを追加する
+    例：
+    const token = await getIdToken(); // Firebaseなど
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }
+  - MVP中は表示系(GET)は認証なしのままが最短
+*/
