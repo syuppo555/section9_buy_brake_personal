@@ -1,15 +1,16 @@
 # backend/app/api/v1/endpoints/stats.py
+# 役割：APIの入口、ルーティング＋集計を持っている
 
 from datetime import datetime, date, time, timedelta, timezone
-from typing import Dict
+from typing import Dict, Literal, List
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 from sqlalchemy import func
 from sqlalchemy.exc import ProgrammingError
 
 from app.db.session import get_db
-from app.schemas.stats import StatsSummaryResponse, StatsWeeklyResponse
+from app.schemas.stats import StatsSummaryResponse, StatsWeeklyResponse, StatsHistoryResponse
 
 
 # =========================
@@ -140,3 +141,120 @@ def get_stats_weekly(db: Session = Depends(get_db)):
         )
 
     return StatsWeeklyResponse(items=items)
+
+@router.get(
+    "/history",
+    response_model=StatsHistoryResponse,
+    summary="守った履歴（週次/月次の累計遷移 + 最近リリースした商品）",
+    description=(
+        "履歴画面（history）用。\n"
+        "- period=weekly|monthly で集計単位を切り替えます。\n" 
+        "- series は累計金額の推移（折れ線グラフ用）です。\n"
+        "- items は最近リリースした商品リスト（最新順）です。\n"
+        "※ MVPでは user_id スコープは未対応（全体集計）"
+    ),
+)
+def get_stats_history(
+    period: Literal["weekly", "monthly"] = Query("weekly", description="集計単位（weekly / monthly）"),
+    limit: int = Query(10, ge=1, le=50, description="最近リリースした商品リストの件数"),
+    db: Session = Depends(get_db),
+):
+    """
+    このエンドポイントの役割：
+    - keeps.deleted_at が入っている行（＝リリース（削除）＝守れた）を集計し、
+      1) 累計金額の推移（series）
+      2) 最近リリースした商品リスト（items）
+      を返す。
+
+    実装方針（初心者向けメモ）：
+    - SQL（DB）は「期間ごとの合計」まで作るのが得意
+    - 「累計」は Python 側で足し上げる（シンプルで読みやすい）
+    """
+
+    # --- 0) 集計期間を決める（MVPの固定レンジ） ---
+    today_jst: date = datetime.now(JST).date()
+
+    if period == "weekly":
+        # 直近8週間（今週含む）
+        start_date = today_jst - timedelta(weeks=7)
+        trunc_unit = "week"
+    else:
+        # monthly: 直近6ヶ月（今月含む）
+        start_date = (today_jst.replace(day=1) - timedelta(days=31 * 5))  # だいたい6ヶ月前
+        trunc_unit = "month"
+
+    start_dt: datetime = datetime.combine(start_date, time.min, tzinfo=JST)
+    end_dt: datetime = datetime.combine(today_jst + timedelta(days=1), time.min, tzinfo=JST)
+
+    try:
+        from app.models.keep import Keep  # 遅延 import（既存と揃える）
+
+        # --- 1) series（期間ごとの合計）をDBで作る ---
+        # timezone("Asia/Tokyo", Keep.deleted_at) で JST基準に揃えたあと date_trunc する
+        bucket = func.date_trunc(trunc_unit, func.timezone("Asia/Tokyo", Keep.deleted_at)).label("bucket")
+
+        rows = (
+            db.query(
+                bucket,
+                func.coalesce(func.sum(Keep.price_yen), 0).label("amount_sum"),
+            )
+            .filter(Keep.deleted_at.isnot(None))
+            .filter(Keep.deleted_at >= start_dt, Keep.deleted_at < end_dt)
+            .group_by(bucket)
+            .order_by(bucket.asc())
+            .all()
+        )
+
+        # --- 2) items（最近リリースした商品）をDBから取る ---
+        item_rows = (
+            db.query(
+                Keep.id,
+                Keep.deleted_at,
+                Keep.product_name,
+                Keep.price_yen,
+            )
+            .filter(Keep.deleted_at.isnot(None))
+            .order_by(Keep.deleted_at.desc())
+            .limit(limit)
+            .all()
+        )
+
+    except (ProgrammingError, ModuleNotFoundError):
+        # keeps テーブル未作成などの安全フォールバック
+        rows = []
+        item_rows = []
+
+    # --- 3) series を「累計」に変換 ---
+    # DBからは「期間ごとの合計（差分）」が返ってくるので、
+    # ここで順番に足して「累計」にする（折れ線グラフ用）
+    cumulative = 0
+    series: List[dict] = []
+    for r in rows:
+        amount = int(r.amount_sum or 0)
+        cumulative += amount
+
+        # r.bucket は datetime（週や月の開始）なので date に変換して返す
+        series.append(
+            {
+                "period_start": r.bucket.date(),
+                "deleted_amount_cum_yen": cumulative,
+            }
+        )
+
+    # --- 4) items をレスポンス形式に整形 ---
+    items: List[dict] = []
+    for r in item_rows:
+        items.append(
+            {
+                "keep_id": str(r.id),  # UUID → JSONでは文字列
+                "deleted_at": r.deleted_at,
+                "product_name": r.product_name,
+                "price_yen": int(r.price_yen or 0),
+            }
+        )
+
+    return StatsHistoryResponse(
+        period=period,
+        series=series,
+        items=items,
+    )
