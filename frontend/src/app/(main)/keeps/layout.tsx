@@ -1,0 +1,15 @@
+// frontend/src/app/(main)/keeps/layout.tsx
+
+import AppFrame from "@/components/ui/AppFrame";
+import BottomTab from "@/components/ui/BottomTab";
+import PageHeader from "@/components/ui/PageHeader";
+
+export default function KeepsLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <AppFrame>
+      <PageHeader title="キープ商品" />
+      <div className="flex-1 overflow-y-auto p-4 relative">{children}</div>
+      <BottomTab />
+    </AppFrame>
+  );
+}

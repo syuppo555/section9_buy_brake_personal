@@ -59,6 +59,36 @@ export async function postRedirected(keepID: string) {
     throw error;
   }
 
-  // 成功時（中身は使わない
+  // 成功時（中身は使わない）
+  return res.json();
+}
+
+/**
+ * キープを削除（リリース）
+ */
+export async function deleteKeep(keepID: string) {
+  const res = await fetch(`/api/v1/keeps/${keepID}`, {
+    method: "DELETE",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    credentials: "include",
+  });
+
+  if (!res.ok) {
+    const body = await res.json();
+
+    const error = new Error(body.message ?? "request failed") as Error & {
+      status: number;
+      body: unknown;
+    };
+
+    error.status = res.status;
+    error.body = body;
+
+    throw error;
+  }
+
+  // 成功時（中身は使わない）
   return res.json();
 }
