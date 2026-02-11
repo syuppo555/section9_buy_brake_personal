@@ -11,12 +11,13 @@ import { getProductDetail } from "@/features/discovery/api";
 import type { ProductDetail } from "@/features/discovery/types";
 
 type Props = {
-  params: { external_product_id: string };
+  params: Promise<{ external_product_id: string }>; // ✅ Promise にする
 };
 
 export default async function ProductDetailPage({ params }: Props) {
+  const { external_product_id } = await params; // ✅ awaitしてから使う
   // params は Next.js がURLから取り出してくれる
-  const externalProductId = params.external_product_id;
+  const externalProductId = external_product_id;
 
   // 実APIで商品を1件取る
   const product: ProductDetail = await getProductDetail(externalProductId);
