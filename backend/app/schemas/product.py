@@ -28,3 +28,18 @@ class ProductSearchResponse(BaseModel):
     page: int
     pageSize: int
     total: int
+
+
+class ProductDetail(BaseModel):
+    """
+    商品詳細（MVP）
+    - 検索結果と同等レベルの情報を返す（レビュー等のリッチ情報は不要）
+    """
+    source: str = Field(..., example="rakuten")
+    external_product_id: str = Field(..., description="各サイト固有ID（例: shopcode:itemcode）")
+    product_name: str
+    price_yen: int
+    product_url: str
+    image_urls: List[str] = Field(default_factory=list)
+    shop_name: Optional[str] = None
+    description: Optional[str] = None

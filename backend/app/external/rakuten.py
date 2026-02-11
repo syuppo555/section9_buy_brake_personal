@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import os
+import socket
 import urllib.parse
 import urllib.request
 from typing import Any, Dict
@@ -16,7 +17,12 @@ RAKUTEN_ICHIBA_ITEM_SEARCH_URL = "https://app.rakuten.co.jp/services/api/IchibaI
 
 
 class RakutenApiError(Exception):
-    # 楽天APIの失敗を表す例外（上の層でHTTPエラーに変換する）
+    # 楽天API共通エラー（上の層でHTTPエラーに変換する）
+    pass
+
+
+class RakutenNotFoundError(RakutenApiError):
+    # 楽天APIで商品が見つからない場合（専用例外）
     pass
 
 
@@ -72,4 +78,45 @@ def search_ichiba_items(keyword: str, page: int, hits: int) -> Dict[str, Any]:
 
     except Exception as e:
         # 念のため最後の砦（想定外）
+        raise RakutenApiError(f"Rakuten API unexpected error: {type(e).__name__}: {e}") from e
+
+
+def search_ichiba_items_by_item_code(item_code: str) -> Dict[str, Any]:
+    """
+    楽天 IchibaItem Search API を itemCode で1件取得する（MVP用）
+    - external_product_id（例: suzuyaebisudo:10000320）をそのまま itemCode に渡す想定
+    """
+    app_id = os.getenv("RAKUTEN_APPLICATION_ID")
+    if not app_id:
+        raise RakutenApiError("RAKUTEN_APPLICATION_ID is not set")
+
+    params = {
+        "applicationId": app_id,
+        "itemCode": item_code,  # ✅ ここがポイント：商品コードで絞り込む
+        "page": "1",
+        "hits": "1",
+        "format": "json",
+    }
+
+    url = f"{RAKUTEN_ICHIBA_ITEM_SEARCH_URL}?{urllib.parse.urlencode(params)}"
+
+    try:
+        with urllib.request.urlopen(url, timeout=10) as resp:
+            body = resp.read().decode("utf-8")
+            return json.loads(body)
+
+    except HTTPError as e:
+        try:
+            error_body = e.read().decode("utf-8")
+        except Exception:
+            error_body = ""
+        msg = f"Rakuten API HTTPError: status={e.code} reason={e.reason}"
+        if error_body:
+            msg += f" body={error_body[:300]}"
+        raise RakutenApiError(msg) from e
+
+    except (URLError, socket.timeout, json.JSONDecodeError, TimeoutError) as e:
+        raise RakutenApiError(f"Rakuten API non-HTTP error: {type(e).__name__}: {e}") from e
+
+    except Exception as e:
         raise RakutenApiError(f"Rakuten API unexpected error: {type(e).__name__}: {e}") from e
