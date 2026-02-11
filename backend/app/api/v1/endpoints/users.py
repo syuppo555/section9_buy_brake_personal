@@ -4,6 +4,7 @@ from typing import Any, Mapping, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_db
@@ -14,7 +15,9 @@ router = APIRouter()
 
 
 def _pick(mapping_or_obj: Any, key: str) -> Optional[str]:
-    """dictでもORMでもNoneでも落ちない取り出し"""
+    """
+    get_current_user の戻り値が dict でもオブジェクトでも None でも落ちない取り出し。
+    """
     if mapping_or_obj is None:
         return None
     if isinstance(mapping_or_obj, Mapping):
@@ -25,21 +28,32 @@ def _pick(mapping_or_obj: Any, key: str) -> Optional[str]:
 
 
 def _get_or_create_user(db: Session, firebase_uid: str, email: str | None) -> User:
+    """
+    firebase_uid をキーに User を取得。なければ作成。
+    user_repository.py を触らない制約のため、ここで同期ORM操作を完結させる。
+    """
     q = select(User).where(User.firebase_uid == firebase_uid)
     user = db.execute(q).scalar_one_or_none()
 
     if user is None:
-        user = User(firebase_uid=firebase_uid, email=email)
-
-        # plan_status がモデルにあるなら安全に初期化（無い場合は触らない）
-        if hasattr(user, "plan_status") and getattr(user, "plan_status", None) is None:
-            setattr(user, "plan_status", "free")
-
+        user = User(
+            firebase_uid=firebase_uid,
+            email=email,
+            # plan_status が NOT NULL の可能性を考えて安全側で入れる
+            plan_status="free",
+        )
         db.add(user)
-        db.flush()
+        try:
+            db.flush()  # INSERT をここで確定（commitではない）
+        except IntegrityError:
+            # 競合（別リクエストが先に作成）したので取り直す
+            db.rollback()
+            user = db.execute(q).scalar_one_or_none()
+            if user is None:
+                raise
 
-    # email は変わることがあるので上書き
-    if email and getattr(user, "email", None) != email:
+    # email は変わり得るので上書き
+    if email and user.email != email:
         user.email = email
         db.flush()
 
@@ -51,15 +65,16 @@ def get_me(
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user),
 ):
-    # Firebase検証版: uid / devスタブ版: firebase_uid のどちらでも拾えるように
-    firebase_uid = _pick(current_user, "uid") or _pick(current_user, "firebase_uid")
+    firebase_uid = _pick(current_user, "uid")
     email = _pick(current_user, "email")
 
     if not firebase_uid:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Missing auth user")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Missing auth user",
+        )
 
     user = _get_or_create_user(db, firebase_uid=firebase_uid, email=email)
-
     db.commit()
     db.refresh(user)
     return user
@@ -71,11 +86,14 @@ def patch_me(
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user),
 ):
-    firebase_uid = _pick(current_user, "uid") or _pick(current_user, "firebase_uid")
+    firebase_uid = _pick(current_user, "uid")
     email = _pick(current_user, "email")
 
     if not firebase_uid:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Missing auth user")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Missing auth user",
+        )
 
     user = _get_or_create_user(db, firebase_uid=firebase_uid, email=email)
 
@@ -91,3 +109,5 @@ def patch_me(
     db.commit()
     db.refresh(user)
     return user
+
+
