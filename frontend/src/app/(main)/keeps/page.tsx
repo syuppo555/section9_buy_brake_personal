@@ -1,38 +1,36 @@
-//frontend/src/app/(main)/keeps/page.tsx
-
 "use client";
 
-import AppFrame from "@/components/ui/AppFrame";
-import BottomTab from "@/components/ui/BottomTab";
-import PageHeader from "@/components/ui/PageHeader";
 import KeepList from "@/features/keep/components/KeepList";
 import { useKeeps } from "@/features/keep/hooks/useKeeps";
+import ConfirmModal from "@/features/keep/modals/ConfirmModal";
+import EncourageModal from "@/features/keep/modals/EncourageModal";
+import { useSearchParams } from "next/navigation";
 
 export default function KeepPage() {
-  const { keeps, loading, deleteKeep, setKeeps } = useKeeps();
+  const { keeps, loading, deleteKeep } = useKeeps();
+  const searchParams = useSearchParams();
 
-  const handlePurchaseIntentSuccess = (id: string) => {
-    setKeeps((prev) => prev.map((k) => (k.id === id ? { ...k, status: "purchase_intent" } : k)));
-  };
+  const modal = searchParams.get("modal");
+  const keepId = searchParams.get("keepId");
+  const priceYen = searchParams.get("priceYen");
 
+  if (loading) {
+    return <p className="text-sm text-gray-500">読み込み中...</p>;
+  }
+
+  // 選択中のkeepをここで決定（stateはここだけが持つ）
+  const selectedKeep = keeps.find((k) => k.id === keepId);
   return (
-    <AppFrame>
-      <PageHeader title="キープ商品" />
+    <>
+      <KeepList keeps={keeps} onDelete={deleteKeep} />
 
-      {/* メインコンテンツ（スクロール領域） */}
-      <div className="flex-1 overflow-y-auto p-4">
-        {loading ? (
-          <p className="text-sm text-gray-500">読み込み中...</p>
-        ) : (
-          <KeepList
-            keeps={keeps}
-            onDelete={deleteKeep}
-            onPurchaseIntentSuccess={handlePurchaseIntentSuccess}
-          />
-        )}
-      </div>
+      {/* confirm モーダル */}
+      {modal === "confirm" && selectedKeep && (
+        <ConfirmModal keep={selectedKeep} onDelete={deleteKeep} />
+      )}
 
-      <BottomTab />
-    </AppFrame>
+      {/* encourage は keep 不要 */}
+      {modal === "encourage" && priceYen && <EncourageModal priceYen={Number(priceYen)} />}
+    </>
   );
 }

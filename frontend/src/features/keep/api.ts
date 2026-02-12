@@ -1,23 +1,56 @@
 // frontend/src/features/keep/api.ts
 
 /**
+ * APIエラーの型
+ */
+type ApiErrorBody = {
+  message?: unknown;
+};
+
+/**
+ * 共通：安全にJSONを読む
+ * 204 No Content の場合は null を返す
+ */
+async function safeJson(res: Response): Promise<unknown | null> {
+  if (res.status === 204) return null;
+
+  try {
+    return await res.json();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * エラーメッセージを安全に取り出す
+ */
+function extractMessage(body: unknown): string {
+  if (
+    body &&
+    typeof body === "object" &&
+    "message" in body &&
+    typeof (body as ApiErrorBody).message === "string"
+  ) {
+    return (body as ApiErrorBody).message as string;
+  }
+
+  return "request failed";
+}
+
+/**
  * 購入意思表明（期限後のみ成功）
- * 403 の場合は LockedResponse が返る
  */
 export async function postPurchaseIntent(keepID: string) {
   const res = await fetch(`/api/v1/keeps/${keepID}/purchase-intent`, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
+    headers: { "Content-Type": "application/json" },
     credentials: "include",
   });
 
   if (!res.ok) {
-    // 403 / 500 などはここに来る
-    const body = await res.json();
+    const body = await safeJson(res);
 
-    const error = new Error(body.message ?? "request failed") as Error & {
+    const error = new Error(extractMessage(body)) as Error & {
       status: number;
       body: unknown;
     };
@@ -28,27 +61,23 @@ export async function postPurchaseIntent(keepID: string) {
     throw error;
   }
 
-  // 成功時（MVPでは中身はまだ使わない）
-  return res.json();
+  return safeJson(res);
 }
 
 /**
- * 外部ECへの遷移ログ（最終状態）
- * 二重実行防止は Backend 側で保証する
+ * 外部ECへの遷移ログ
  */
 export async function postRedirected(keepID: string) {
   const res = await fetch(`/api/v1/keeps/${keepID}/redirected`, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
+    headers: { "Content-Type": "application/json" },
     credentials: "include",
   });
 
   if (!res.ok) {
-    const body = await res.json();
+    const body = await safeJson(res);
 
-    const error = new Error(body.message ?? "request failed") as Error & {
+    const error = new Error(extractMessage(body)) as Error & {
       status: number;
       body: unknown;
     };
@@ -59,6 +88,32 @@ export async function postRedirected(keepID: string) {
     throw error;
   }
 
-  // 成功時（中身は使わない
-  return res.json();
+  return safeJson(res);
+}
+
+/**
+ * キープ削除（204対応）
+ */
+export async function deleteKeep(keepID: string): Promise<void> {
+  const res = await fetch(`/api/v1/keeps/${keepID}`, {
+    method: "DELETE",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+  });
+
+  if (!res.ok) {
+    const body = await safeJson(res);
+
+    const error = new Error(extractMessage(body)) as Error & {
+      status: number;
+      body: unknown;
+    };
+
+    error.status = res.status;
+    error.body = body;
+
+    throw error;
+  }
+
+  return;
 }
