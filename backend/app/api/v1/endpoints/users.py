@@ -10,6 +10,12 @@ from app.api.deps import get_current_user, get_db
 from app.models.user import User
 from app.schemas.user import MeOut, MePatchIn
 
+# Firebase Admin
+import firebase_admin
+from firebase_admin import auth as firebase_auth,credentials
+import os
+import json
+
 router = APIRouter()
 
 
@@ -91,4 +97,3 @@ def patch_me(
     db.commit()
     db.refresh(user)
     return user
-
