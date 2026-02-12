@@ -16,9 +16,7 @@ router = APIRouter()
 
 
 def _pick(mapping_or_obj: Any, key: str) -> Optional[str]:
-    """
-    get_current_user の戻り値が dict でもオブジェクトでも None でも落ちない取り出し。
-    """
+    """dictでもORMでもNoneでも落ちない取り出し"""
     if mapping_or_obj is None:
         return None
     if isinstance(mapping_or_obj, Mapping):
@@ -114,7 +112,7 @@ def patch_me(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Missing auth user",
         )
-
+        
     user = _get_or_create_user(db, firebase_uid=firebase_uid, email=email)
 
     if body.keep_duration_hours is not None:
