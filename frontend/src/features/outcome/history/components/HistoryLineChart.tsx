@@ -2,21 +2,18 @@
 "use client";
 
 /**
- * HistoryLineChart
+ * HistoryLineChart（SVG版）
  *
  * このファイルの役割：
- * - /stats/history が返す series（累計貯金額の推移）を「折れ線グラフ風」に表示する
- * - 依存ライブラリは増やさず、WeeklyBarChart と同様に div + Tailwind で描画する
+ * - /stats/history の series（累計貯金額の推移）を折れ線グラフとして表示する
+ * - WeeklyBarChart と同様「依存追加なし」で描画する
  *
- * 表示の考え方：
- * - series は (X=period_start, Y=deleted_amount_cum_yen) の点の配列
- * - 画面上の Y は 0〜max の比率で高さ（top位置）に変換する
+ * 実装のポイント：
+ * - “線”は CSS回転よりも SVG polyline のほうが安定してカード内に収まる
+ * - viewBox 内で座標を計算するので、画面サイズが変わっても崩れにくい
  */
 
 import type { HistorySeriesItem } from "@/features/outcome/api/getStatsHistory";
-
-const CHART_HEIGHT_PX = 160; // 見た目の高さ（WeeklyBarChartの最大と揃え気味）
-const DOT_SIZE_PX = 8;
 
 type Props = {
   series: HistorySeriesItem[];
@@ -26,92 +23,118 @@ function formatYen(n: number) {
   return n.toLocaleString("ja-JP");
 }
 
+// 見た目の高さ（Figma/既存の枠に合わせやすい）
+const CHART_HEIGHT_PX = 160;
+
+// SVG座標系の設定（数値は「描画のしやすさ」目的）
+const VB_WIDTH = 320;
+const VB_HEIGHT = 160;
+
+// 余白（点や線が枠に当たらないようにする）
+const PAD_LEFT = 18;
+const PAD_RIGHT = 18;
+const PAD_TOP = 12;
+const PAD_BOTTOM = 18;
+
+// 点のサイズ
+const DOT_R = 4;
+
 export default function HistoryLineChart({ series }: Props) {
-  // データがない時は何も描けないので、呼び出し側でガードする想定
   const max = Math.max(...series.map((p) => p.deleted_amount_cum_yen), 0);
 
-  // X軸ラベルは "MM-DD" か、monthlyなら "YYYY-MM" にするなども可能
-  // MVPでは period_start の末尾だけ表示（weeklyもmonthlyも見やすい）
-  const label = (s: string) => {
-    // "YYYY-MM-DD" → "MM-DD"
-    if (s.length >= 10) return s.slice(5);
-    return s;
-  };
+  // X軸ラベル： "YYYY-MM-DD" -> "MM-DD"
+  const label = (s: string) => (s.length >= 10 ? s.slice(5) : s);
 
-  // 点を描画領域（0〜CHART_HEIGHT）に変換する
-  // max=0 のときは 0除算になるので、比率は 0 に固定
-  const yRatio = (value: number) => (max > 0 ? value / max : 0);
+  // 描画可能領域
+  const W = VB_WIDTH - PAD_LEFT - PAD_RIGHT;
+  const H = VB_HEIGHT - PAD_TOP - PAD_BOTTOM;
+
+  // series -> (x,y) 点配列へ変換
+  const points = series.map((p, i) => {
+    const x = series.length === 1 ? PAD_LEFT + W / 2 : PAD_LEFT + (W * i) / (series.length - 1);
+
+    // max=0 のときは全部0扱い（0除算防止）
+    const ratio = max > 0 ? p.deleted_amount_cum_yen / max : 0;
+
+    // SVGのYは上が0なので、値が大きいほど上へ行くように反転
+    const y = PAD_TOP + (1 - ratio) * H;
+
+    return { x, y, raw: p };
+  });
+
+  // polyline用の "x,y x,y ..." 文字列
+  const polylinePoints = points.map((pt) => `${pt.x},${pt.y}`).join(" ");
 
   return (
     <div className="w-full">
-      {/* 上部：グラフ領域 */}
-      <div className="relative w-full" style={{ height: CHART_HEIGHT_PX }}>
-        {/* ベースの薄い横線（目盛りっぽく） */}
-        <div className="absolute inset-0 rounded-lg bg-slate-50" />
-        <div className="absolute left-0 right-0 top-1/2 border-t border-dashed border-gray-200" />
-        <div className="absolute left-0 right-0 top-1/4 border-t border-dashed border-gray-200" />
-        <div className="absolute left-0 right-0 top-3/4 border-t border-dashed border-gray-200" />
+      {/* グラフ領域 */}
+      <div className="w-full">
+        <svg
+          viewBox={`0 0 ${VB_WIDTH} ${VB_HEIGHT}`}
+          className="w-full"
+          style={{ height: CHART_HEIGHT_PX }}
+          aria-label="累計貯金額の推移"
+          role="img"
+        >
+          {/* 背景（薄い） */}
+          <rect x="0" y="0" width={VB_WIDTH} height={VB_HEIGHT} rx="10" fill="#F8FAFC" />
 
-        {/* 折れ線（点同士を線でつなぐ） */}
-        {series.map((p, i) => {
-          const current = p;
-          const next = series[i + 1];
+          {/* 目盛りっぽい横線（点線） */}
+          <line
+            x1={PAD_LEFT}
+            x2={VB_WIDTH - PAD_RIGHT}
+            y1={PAD_TOP + H * 0.25}
+            y2={PAD_TOP + H * 0.25}
+            stroke="#E5E7EB"
+            strokeDasharray="4 4"
+          />
+          <line
+            x1={PAD_LEFT}
+            x2={VB_WIDTH - PAD_RIGHT}
+            y1={PAD_TOP + H * 0.5}
+            y2={PAD_TOP + H * 0.5}
+            stroke="#E5E7EB"
+            strokeDasharray="4 4"
+          />
+          <line
+            x1={PAD_LEFT}
+            x2={VB_WIDTH - PAD_RIGHT}
+            y1={PAD_TOP + H * 0.75}
+            y2={PAD_TOP + H * 0.75}
+            stroke="#E5E7EB"
+            strokeDasharray="4 4"
+          />
 
-          // X位置：点の数で等間隔に配置
-          const xPercent = series.length === 1 ? 50 : (i / (series.length - 1)) * 100;
+          {/* 折れ線 */}
+          {points.length >= 2 && (
+            <polyline
+              points={polylinePoints}
+              fill="none"
+              stroke="#A855F7" // purple-500相当（線だけなので固定でOK）
+              strokeWidth="2"
+              strokeLinejoin="round"
+              strokeLinecap="round"
+            />
+          )}
 
-          // Y位置：max を基準に上からの位置（top）に変換
-          const currentTop =
-            CHART_HEIGHT_PX - yRatio(current.deleted_amount_cum_yen) * CHART_HEIGHT_PX;
-
-          // 線は次の点があるときだけ描く
-          let lineStyle: React.CSSProperties | null = null;
-          if (next) {
-            const nextXPercent = ((i + 1) / (series.length - 1)) * 100;
-            const nextTop = CHART_HEIGHT_PX - yRatio(next.deleted_amount_cum_yen) * CHART_HEIGHT_PX;
-
-            // 線の長さと角度を計算（CSS transformで回転）
-            // percent → px に近い値へ変換するため、親要素の幅に依存するが、見た目目的なのでOK
-            // ここは「それっぽい折れ線」を軽量に描くための実装（本格チャートはRecharts等）
-            const dx = nextXPercent - xPercent;
-            const dy = nextTop - currentTop;
-
-            // 角度計算（deg）
-            const angle = Math.atan2(dy, dx) * (180 / Math.PI);
-            const length = Math.sqrt(dx * dx + dy * dy);
-
-            // percent系を擬似的に px として扱う（見た目目的）
-            lineStyle = {
-              left: `${xPercent}%`,
-              top: currentTop,
-              width: `${length}%`,
-              transform: `rotate(${angle}deg)`,
-              transformOrigin: "0 0",
-            };
-          }
-
-          return (
-            <div key={p.period_start}>
-              {/* 線 */}
-              {lineStyle && <div className="absolute h-[2px] bg-purple-400/80" style={lineStyle} />}
-
-              {/* 点 */}
-              <div
-                className="absolute rounded-full bg-purple-600"
-                style={{
-                  left: `calc(${xPercent}% - ${DOT_SIZE_PX / 2}px)`,
-                  top: currentTop - DOT_SIZE_PX / 2,
-                  width: DOT_SIZE_PX,
-                  height: DOT_SIZE_PX,
-                }}
-                title={`${current.period_start}：¥${formatYen(current.deleted_amount_cum_yen)}`}
-              />
-            </div>
-          );
-        })}
+          {/* 点 */}
+          {points.map((pt) => (
+            <circle
+              key={pt.raw.period_start}
+              cx={pt.x}
+              cy={pt.y}
+              r={DOT_R}
+              fill="#7C3AED" // purple-600相当
+            >
+              <title>
+                {pt.raw.period_start}：¥{formatYen(pt.raw.deleted_amount_cum_yen)}
+              </title>
+            </circle>
+          ))}
+        </svg>
       </div>
 
-      {/* 下部：X軸ラベル */}
+      {/* X軸ラベル（下） */}
       <div className="mt-2 flex items-center justify-between text-[10px] text-gray-500">
         {series.map((p, i) => (
           <div key={`${p.period_start}-${i}`}>{label(p.period_start)}</div>
