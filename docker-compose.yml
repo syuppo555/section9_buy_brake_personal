@@ -10,9 +10,15 @@ services:
       - frontend_next_cache:/app/.next
     env_file:
       - .env
+    environment:
+      NEXT_DISABLE_TURBOPACK: "1"
+      CHOKIDAR_USEPOLLING: "true"
+      CHOKIDAR_INTERVAL: "300"
+      WATCHPACK_POLLING: "true"
+      WATCHPACK_POLLING_INTERVAL: "300"
     depends_on:
       - backend
-    command: npm run dev
+    command: sh -lc "npm exec -- next dev --webpack -H 0.0.0.0 -p 3000"
 
 
   backend:
