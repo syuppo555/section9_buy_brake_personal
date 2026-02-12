@@ -145,10 +145,10 @@ def get_stats_weekly(db: Session = Depends(get_db)):
 @router.get(
     "/history",
     response_model=StatsHistoryResponse,
-    summary="守った履歴（週次/月次の累計遷移 + 最近リリースした商品）",
+    summary="守った履歴（週次/月次の累計推移 + 最近リリースした商品）",
     description=(
         "履歴画面（history）用。\n"
-        "- period=weekly|monthly で集計単位を切り替えます。\n" 
+        "- period=weekly|monthly で集計単位を切り替えます。\n"
         "- series は累計金額の推移（折れ線グラフ用）です。\n"
         "- items は最近リリースした商品リスト（最新順）です。\n"
         "※ MVPでは user_id スコープは未対応（全体集計）"
@@ -160,44 +160,39 @@ def get_stats_history(
     db: Session = Depends(get_db),
 ):
     """
-    このエンドポイントの役割：
-    - keeps.deleted_at が入っている行（＝リリース（削除）＝守れた）を集計し、
-      1) 累計金額の推移（series）
-      2) 最近リリースした商品リスト（items）
-      を返す。
+    履歴画面用の集計API。
 
-    実装方針（初心者向けメモ）：
-    - SQL（DB）は「期間ごとの合計」まで作るのが得意
-    - 「累計」は Python 側で足し上げる（シンプルで読みやすい）
+    DBからは「期間ごとの合計（差分）」を取り、
+    Python側で順に足して「累計」に変換して返す（折れ線グラフ用）。
     """
 
-    # --- 0) 集計期間を決める（MVPの固定レンジ） ---
     today_jst: date = datetime.now(JST).date()
 
     if period == "weekly":
-        # 直近8週間（今週含む）
-        start_date = today_jst - timedelta(weeks=7)
+        start_date = today_jst - timedelta(weeks=7)  # 直近8週間（今週含む）
         trunc_unit = "week"
     else:
-        # monthly: 直近6ヶ月（今月含む）
-        start_date = (today_jst.replace(day=1) - timedelta(days=31 * 5))  # だいたい6ヶ月前
+        # monthly: 直近6ヶ月（今月含む）※概算（依存追加を避けるためMVPはこれでOK）
+        start_date = today_jst.replace(day=1) - timedelta(days=31 * 5)
         trunc_unit = "month"
 
     start_dt: datetime = datetime.combine(start_date, time.min, tzinfo=JST)
     end_dt: datetime = datetime.combine(today_jst + timedelta(days=1), time.min, tzinfo=JST)
 
     try:
-        from app.models.keep import Keep  # 遅延 import（既存と揃える）
+        from app.models.keep import Keep  # 遅延 import（起動時の循環参照回避）
 
-        # --- 1) series（期間ごとの合計）をDBで作る ---
-        # timezone("Asia/Tokyo", Keep.deleted_at) で JST基準に揃えたあと date_trunc する
+        # 期間の開始（週なら月曜、月なら1日）に丸める
         bucket = func.date_trunc(trunc_unit, func.timezone("Asia/Tokyo", Keep.deleted_at)).label("bucket")
 
+        # --- series（期間ごとの合計） ---
         rows = (
             db.query(
                 bucket,
                 func.coalesce(func.sum(Keep.price_yen), 0).label("amount_sum"),
             )
+            # KPI定義「守れた＝deleted」を明示（将来の状態拡張に備える）
+            .filter(Keep.status == "deleted")
             .filter(Keep.deleted_at.isnot(None))
             .filter(Keep.deleted_at >= start_dt, Keep.deleted_at < end_dt)
             .group_by(bucket)
@@ -205,7 +200,7 @@ def get_stats_history(
             .all()
         )
 
-        # --- 2) items（最近リリースした商品）をDBから取る ---
+        # --- items（最近削除した商品） ---
         item_rows = (
             db.query(
                 Keep.id,
@@ -213,6 +208,7 @@ def get_stats_history(
                 Keep.product_name,
                 Keep.price_yen,
             )
+            .filter(Keep.status == "deleted")
             .filter(Keep.deleted_at.isnot(None))
             .order_by(Keep.deleted_at.desc())
             .limit(limit)
@@ -224,16 +220,12 @@ def get_stats_history(
         rows = []
         item_rows = []
 
-    # --- 3) series を「累計」に変換 ---
-    # DBからは「期間ごとの合計（差分）」が返ってくるので、
-    # ここで順番に足して「累計」にする（折れ線グラフ用）
+    # --- series を「累計」に変換 ---
     cumulative = 0
     series: List[dict] = []
     for r in rows:
         amount = int(r.amount_sum or 0)
         cumulative += amount
-
-        # r.bucket は datetime（週や月の開始）なので date に変換して返す
         series.append(
             {
                 "period_start": r.bucket.date(),
@@ -241,12 +233,12 @@ def get_stats_history(
             }
         )
 
-    # --- 4) items をレスポンス形式に整形 ---
+    # --- items をレスポンス形式に整形 ---
     items: List[dict] = []
     for r in item_rows:
         items.append(
             {
-                "keep_id": str(r.id),  # UUID → JSONでは文字列
+                "keep_id": str(r.id),
                 "deleted_at": r.deleted_at,
                 "product_name": r.product_name,
                 "price_yen": int(r.price_yen or 0),
