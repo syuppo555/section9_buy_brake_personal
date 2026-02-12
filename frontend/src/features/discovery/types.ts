@@ -22,3 +22,15 @@ export type ProductSearchResponse = {
   pageSize: number;
   total: number;
 };
+
+// バックエンドの ProductDetail と同じ形
+export type ProductDetail = {
+  source: string;
+  external_product_id: string;
+  product_name: string;
+  price_yen: number;
+  product_url: string;
+  image_urls: string[];
+  shop_name: string | null;
+  description: string | null;
+};
