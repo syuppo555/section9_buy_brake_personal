@@ -21,15 +21,12 @@ import AppFrame from "@/components/ui/AppFrame";
 import PageHeader from "@/components/ui/PageHeader";
 import Card from "@/components/ui/Card";
 import BottomTab from "@/components/ui/BottomTab";
+import { formatYen } from "@/utils/format";
 
 import { getStatsHistory, StatsHistoryResponse } from "@/features/outcome/api/getStatsHistory";
 import HistoryLineChart from "@/features/outcome/history/components/HistoryLineChart";
 
 type Period = "weekly" | "monthly";
-
-function formatYen(n: number) {
-  return n.toLocaleString("ja-JP");
-}
 
 export default function HistoryPage() {
   // 週次／月次の切替状態（Figmaには無いが、右上に控えめに追加）
@@ -95,6 +92,8 @@ export default function HistoryPage() {
                     <button
                       type="button"
                       onClick={() => setPeriod("weekly")}
+                      aria-pressed={period === "weekly"}
+                      aria-label="週次表示に切り替える"
                       className={[
                         "rounded-full px-3 py-1 text-xs border",
                         period === "weekly"
@@ -107,6 +106,8 @@ export default function HistoryPage() {
                     <button
                       type="button"
                       onClick={() => setPeriod("monthly")}
+                      aria-pressed={period === "monthly"}
+                      aria-label="月次表示に切り替える"
                       className={[
                         "rounded-full px-3 py-1 text-xs border",
                         period === "monthly"
