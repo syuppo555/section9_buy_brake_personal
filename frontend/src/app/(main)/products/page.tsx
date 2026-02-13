@@ -7,6 +7,7 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import Image from "next/image";
 
 import AppFrame from "@/components/ui/AppFrame";
@@ -30,6 +31,7 @@ export default function ProductsPage() {
   const [keyword, setKeyword] = useState("");
   const [provider, setProvider] = useState<Provider>("rakuten"); // 今は楽天だけ有効
   const [page, setPage] = useState(1);
+  const router = useRouter();
   const pageSize = 10;
 
   const [items, setItems] = useState<ProductSummary[]>([]);
@@ -165,9 +167,9 @@ export default function ProductsPage() {
           <ProductCard
             key={`${item.source}:${item.external_product_id}`}
             item={item}
-            // いまは詳細画面が無いので何もしない
             onClick={() => {
-              // 後で詳細画面ができたら、ここで router.push(`/products/${id}`) する想定
+              // ":" などが入っても壊れないように encode してから遷移
+              router.push(`/products/${encodeURIComponent(item.external_product_id)}`);
             }}
           />
         ))}
