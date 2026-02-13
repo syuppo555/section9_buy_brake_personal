@@ -48,6 +48,7 @@ def get_stats_summary(
                 func.count(Keep.id).label("deleted_count"),
                 func.coalesce(func.sum(Keep.price_yen), 0).label("deleted_amount_yen"),
             )
+            .filter(Keep.status == "deleted")
             .filter(Keep.deleted_at.isnot(None))
             .one()
         )
@@ -107,6 +108,7 @@ def get_stats_weekly(db: Session = Depends(get_db)):
                 func.count(Keep.id).label("deleted_count"),
                 func.coalesce(func.sum(Keep.price_yen), 0).label("deleted_amount_yen"),
             )
+            .filter(Keep.status == "deleted")
             .filter(Keep.deleted_at.isnot(None))
             .filter(Keep.deleted_at >= start_dt, Keep.deleted_at < end_dt)
             .group_by(day_bucket)
@@ -210,6 +212,7 @@ def get_stats_history(
             )
             .filter(Keep.status == "deleted")
             .filter(Keep.deleted_at.isnot(None))
+            .filter(Keep.deleted_at >= start_dt, Keep.deleted_at < end_dt)
             .order_by(Keep.deleted_at.desc())
             .limit(limit)
             .all()
@@ -221,6 +224,7 @@ def get_stats_history(
         item_rows = []
 
     # --- series を「累計」に変換 ---
+    # NOTE: 累計（cumulative）は表示期間内で計算しています（start_dt を 0 として加算します）。
     cumulative = 0
     series: List[dict] = []
     for r in rows:
