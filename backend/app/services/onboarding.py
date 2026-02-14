@@ -4,6 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Iterable
 from app.models.user import AddictionLevel
+from uuid import UUID
 
 # --- 定数 ---
 
@@ -11,13 +12,24 @@ QUESTION_COUNT = 20
 
 SELECTABLE_KEEP_HOURS = [24, 72, 192, 336]  # 24h / 3d / 8d / 14d
 
-LEVEL_THRESHOLDS = [
-    (4, AddictionLevel.low),        # 0-4
-    (9, AddictionLevel.medium),    # 5-9
-    (14, AddictionLevel.high),      # 10-14
-    (20, AddictionLevel.critical),  # 15-20
-]
-
+LEVEL_CONFIG = {
+    AddictionLevel.low: {
+        "max_score": 4,
+        "hours": 24,
+    },
+    AddictionLevel.medium: {
+        "max_score": 9,
+        "hours": 72,
+    },
+    AddictionLevel.high: {
+        "max_score": 14,
+        "hours": 192,
+    },
+    AddictionLevel.critical: {
+        "max_score": 20,
+        "hours": 336,
+    },
+}
 
 @dataclass(frozen=True)
 class AssessmentResult:
@@ -28,7 +40,7 @@ class AssessmentResult:
 
 # --- 純粋関数群 ---
 
-def score_answers(answers: list[int]) -> int:
+def score_answers(answers: Iterable[int]) -> int:
     answers = list(answers)
 
     if len(answers) != QUESTION_COUNT:
@@ -41,23 +53,20 @@ def score_answers(answers: list[int]) -> int:
 
 
 def classify(score: int) -> AddictionLevel:
-    for max_score, level in LEVEL_THRESHOLDS:
-        if score <= max_score:
+    if not (0 <= score <= QUESTION_COUNT):
+        raise ValueError(f"Score must be between 0 and {QUESTION_COUNT}")
+    
+    for level, config in LEVEL_CONFIG.items():
+        if score <= config["max_score"]:
             return level
         
     raise ValueError("Invalid score range")
 
 def recommend_keep_hours(level: AddictionLevel) -> int:
-    mapping = {
-        AddictionLevel.low: SELECTABLE_KEEP_HOURS[0],
-        AddictionLevel.medium: SELECTABLE_KEEP_HOURS[1],
-        AddictionLevel.high: SELECTABLE_KEEP_HOURS[2],
-        AddictionLevel.critical: SELECTABLE_KEEP_HOURS[3],
-    }
-    return mapping[level]
+    return LEVEL_CONFIG[level]["hours"]
 
 
-def evaluate_assessment(answers: list[int]) -> AssessmentResult:
+def evaluate_assessment(answers: Iterable[int]) -> AssessmentResult:
     s = score_answers(answers)
     lvl = classify(s)
     rec = recommend_keep_hours(lvl)
@@ -84,7 +93,7 @@ def create_assessment(
         user_id=user_id,
         score=result.score,
         level=result.level,
-        recommend_keep_duration_hours=result.recommended_keep_duration_hours,
+        recommended_keep_duration_hours=result.recommended_keep_duration_hours,
         checklist_version=checklist_version,
     )
 

@@ -14,3 +14,5 @@ stripe
 openai
 
 ruff>=0.4.0
+
+pytest

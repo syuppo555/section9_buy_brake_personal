@@ -37,3 +37,10 @@ def test_evaluate_assessment_critical():
     assert result.score == 20
     assert result.level == AddictionLevel.critical
     assert result.recommended_keep_duration_hours == 336
+
+def test_classify_invalid_score():
+    with pytest.raises(ValueError):
+        classify(-1)
+
+    with pytest.raises(ValueError):
+        classify(21)
