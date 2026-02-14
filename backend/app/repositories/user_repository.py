@@ -1,50 +1,64 @@
+#backend/app/repositories/user_repository.py
 from __future__ import annotations
 
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 
 from app.models.user import User
 
 
 class UserRepository:
-    def __init__(self, db: AsyncSession):
+    def __init__(self, db: Session):
         self.db = db
 
-    async def get_by_firebase_uid(self, firebase_uid: str) -> User | None:
-        q = select(User).where(User.firebase_uid == firebase_uid)
-        res = await self.db.execute(q)
-        return res.scalar_one_or_none()
-
-    async def upsert_from_firebase(self, firebase_uid: str, email: str | None) -> User:
-        user = await self.get_by_firebase_uid(firebase_uid)
+    # ------------------------------
+    # ① Firebase UID でユーザー取得
+    # ------------------------------
+    def get_by_firebase_uid(self, firebase_uid: str) -> User | None:
+        return (
+            self.db.query(User)
+            .filter(User.firebase_uid == firebase_uid)
+            .first()
+        )
+    
+    # ------------------------------
+    # ② Firebaseログイン時の upsert
+    # ------------------------------
+    def upsert_from_firebase(self, firebase_uid: str, email: str | None) -> User:
+        user =  self.get_by_firebase_uid(firebase_uid)
 
         if user is None:
             user = User(firebase_uid=firebase_uid, email=email)
             self.db.add(user)
             try:
-                await self.db.flush()  # INSERT をここで確定（commit ではない）
+                self.db.flush()  # INSERT をここで確定（commit ではない）
                 return user
             except IntegrityError:
-                # 競合（別リクエストが先に INSERT）したので、rollbackして取り直す
-                await self.db.rollback()
-                user = await self.get_by_firebase_uid(firebase_uid)
+                # 競合が起きた場合はロールバックして再取得
+                self.db.rollback()
+                user = self.get_by_firebase_uid(firebase_uid)
                 if user is None:
                     raise  # ここで None は異常なのでそのまま上げる
 
-        # email は変わることがあるので上書き
+        # emailが変更されていれば更新
         if email and user.email != email:
             user.email = email
 
-        await self.db.flush()
+        self.db.flush()
         return user
 
-    async def update_keep_duration(self, user: User, keep_duration_hours: int) -> User:
+    # ------------------------------
+    # ③ キープ時間更新
+    # ------------------------------
+    def update_keep_duration(self, user: User, keep_duration_hours: int) -> User:
         user.keep_duration_hours = keep_duration_hours
-        await self.db.flush()
+        self.db.flush()
         return user
 
-    async def apply_assessment_result(
+    # ------------------------------
+    # ④ assessment結果反映
+    # ------------------------------
+    def apply_assessment_result(
         self,
         user: User,
         level: int,  # ← int にする
@@ -53,7 +67,10 @@ class UserRepository:
     ) -> User:
         user.addiction_level = level
         user.recommended_keep_duration_hours = recommended_keep_duration_hours
+        
+        # 初回のみ keep_duration を自動セット
         if user.keep_duration_hours is None:
             user.keep_duration_hours = keep_duration_hours_if_empty
-        await self.db.flush()
+        
+        self.db.flush()
         return user

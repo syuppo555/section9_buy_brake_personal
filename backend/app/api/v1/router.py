@@ -15,6 +15,7 @@ from app.api.v1.endpoints import (
     keeps,
     llm,
     stats,
+    assessments,
     #billing,
 )
 
@@ -34,4 +35,5 @@ api_router.include_router(llm.router, prefix="/llm", tags=["LLM"])
 
 
 api_router.include_router(stats.router, prefix="/stats", tags=["Stats"])
+api_router.include_router(assessments.router, prefix="/assessments", tags=["Assessments"])
 # api_router.include_router(billing.router, prefix="/billing", tags=["Billing"])
