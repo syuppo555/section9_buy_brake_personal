@@ -74,6 +74,37 @@ export default function HistoryLineChart({ series }: Props) {
   const W = VB_WIDTH - PAD_LEFT - PAD_RIGHT;
   const H = VB_HEIGHT - PAD_TOP - PAD_BOTTOM;
 
+  // 最新点（ラベル表示用）
+  const lastPt = points.length > 0 ? points[points.length - 1] : null;
+
+  // 最新点のラベル位置（右端なら左へ / 上端なら下へ）
+  const lastLabel = useMemo(() => {
+    if (!lastPt) return null;
+
+    const margin = 6;
+    const text = `¥${formatYen(lastPt.raw.deleted_amount_cum_yen)}`;
+
+    // 1文字あたり約7px（フォント12pxの場合の目安）
+    const approxCharWidth = 7;
+    const boxW = text.length * approxCharWidth + 12; // 左右padding込み
+    const boxH = 18;
+
+    let x = lastPt.x + margin;
+    let y = lastPt.y - margin;
+
+    if (x + boxW > VB_WIDTH - PAD_RIGHT) {
+      x = lastPt.x - boxW - margin;
+    }
+    if (x < PAD_LEFT) {
+      x = PAD_LEFT;
+    }
+    if (y - boxH < PAD_TOP) {
+      y = lastPt.y + boxH;
+    }
+
+    return { x, y, text, boxW };
+  }, [lastPt]);
+
   return (
     <div className="w-full">
       {/* グラフ領域 */}
@@ -126,27 +157,54 @@ export default function HistoryLineChart({ series }: Props) {
             />
           )}
 
-          {/* 点 */}
-          {points.map((pt) => (
-            <circle
-              key={pt.raw.period_start}
-              cx={pt.x}
-              cy={pt.y}
-              r={DOT_R}
-              fill="#7C3AED" // purple-600相当
-            >
-              <title>
-                {pt.raw.period_start}：¥{formatYen(pt.raw.deleted_amount_cum_yen)}
-              </title>
-            </circle>
-          ))}
+          {/* 点（最新点だけ少し強調） */}
+          {points.map((pt, idx) => {
+            const isLast = idx === points.length - 1;
+            return (
+              <circle
+                key={pt.raw.period_start}
+                cx={pt.x}
+                cy={pt.y}
+                r={isLast ? DOT_R + 1 : DOT_R}
+                fill={isLast ? "#6D28D9" : "#7C3AED"} // purple濃いめで強調
+              >
+                <title>
+                  {pt.raw.period_start}：¥{formatYen(pt.raw.deleted_amount_cum_yen)}
+                </title>
+              </circle>
+            );
+          })}
+
+          {/* 最新点の金額ラベル */}
+          {lastPt && lastLabel && (
+            <>
+              <rect
+                x={lastLabel.x}
+                y={lastLabel.y - 14}
+                width={lastLabel.boxW}
+                height={18}
+                rx={6}
+                fill="#FFFFFF"
+                opacity={0.95}
+              />
+              <text
+                x={lastLabel.x + 6}
+                y={lastLabel.y}
+                fontSize={12}
+                fill="#6D28D9"
+                fontWeight={700}
+              >
+                {lastLabel.text}
+              </text>
+            </>
+          )}
         </svg>
       </div>
 
       {/* X軸ラベル（下） */}
       {/* NOTE: series が増えるとラベルが重なる可能性あり。
-    現状は週次/⽉次で点数が少ない想定のため justify-between で表示。
-    将来的に点数が増える場合は、間引き（例: 2件に1件表示）や両端のみ表示などを検討する。 */}
+          現状は週次/⽉次で点数が少ない想定のため justify-between で表示。
+          将来的に点数が増える場合は、間引き（例: 2件に1件表示）や両端のみ表示などを検討する。 */}
       <div className="mt-2 flex items-center justify-between text-[10px] text-gray-500">
         {series.map((p, i) => (
           <div key={`${p.period_start}-${i}`}>{label(p.period_start)}</div>
