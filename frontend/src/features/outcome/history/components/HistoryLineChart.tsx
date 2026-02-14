@@ -13,15 +13,14 @@
  * - viewBox 内で座標を計算するので、画面サイズが変わっても崩れにくい
  */
 
+import { useMemo } from "react";
+
 import type { HistorySeriesItem } from "@/features/outcome/api/getStatsHistory";
+import { formatYen } from "@/utils/format";
 
 type Props = {
   series: HistorySeriesItem[];
 };
-
-function formatYen(n: number) {
-  return n.toLocaleString("ja-JP");
-}
 
 // 見た目の高さ（Figma/既存の枠に合わせやすい）
 const CHART_HEIGHT_PX = 160;
@@ -39,31 +38,41 @@ const PAD_BOTTOM = 18;
 // 点のサイズ
 const DOT_R = 4;
 
+// 日付ラベル用（APIの "YYYY-MM-DD" を想定）
+const ISO_DATE_LEN = 10; // "YYYY-MM-DD"
+const ISO_DATE_MMDD_START = 5; // "MM-DD" の開始位置
+
 export default function HistoryLineChart({ series }: Props) {
-  const max = Math.max(...series.map((p) => p.deleted_amount_cum_yen), 0);
+  const max = useMemo(() => Math.max(...series.map((p) => p.deleted_amount_cum_yen), 0), [series]);
 
   // X軸ラベル： "YYYY-MM-DD" -> "MM-DD"
-  const label = (s: string) => (s.length >= 10 ? s.slice(5) : s);
+  const label = (s: string) => (s.length >= ISO_DATE_LEN ? s.slice(ISO_DATE_MMDD_START) : s);
 
-  // 描画可能領域
-  const W = VB_WIDTH - PAD_LEFT - PAD_RIGHT;
-  const H = VB_HEIGHT - PAD_TOP - PAD_BOTTOM;
+  const points = useMemo(() => {
+    // 描画可能領域
+    const W = VB_WIDTH - PAD_LEFT - PAD_RIGHT;
+    const H = VB_HEIGHT - PAD_TOP - PAD_BOTTOM;
 
-  // series -> (x,y) 点配列へ変換
-  const points = series.map((p, i) => {
-    const x = series.length === 1 ? PAD_LEFT + W / 2 : PAD_LEFT + (W * i) / (series.length - 1);
+    // series -> (x,y) 点配列へ変換
+    return series.map((p, i) => {
+      const x = series.length === 1 ? PAD_LEFT + W / 2 : PAD_LEFT + (W * i) / (series.length - 1);
 
-    // max=0 のときは全部0扱い（0除算防止）
-    const ratio = max > 0 ? p.deleted_amount_cum_yen / max : 0;
+      // max=0 のときは全部0扱い（0除算防止）
+      const ratio = max > 0 ? p.deleted_amount_cum_yen / max : 0;
 
-    // SVGのYは上が0なので、値が大きいほど上へ行くように反転
-    const y = PAD_TOP + (1 - ratio) * H;
+      // SVGのYは上が0なので、値が大きいほど上へ行くように反転
+      const y = PAD_TOP + (1 - ratio) * H;
 
-    return { x, y, raw: p };
-  });
+      return { x, y, raw: p };
+    });
+  }, [series, max]);
 
   // polyline用の "x,y x,y ..." 文字列
-  const polylinePoints = points.map((pt) => `${pt.x},${pt.y}`).join(" ");
+  const polylinePoints = useMemo(() => points.map((pt) => `${pt.x},${pt.y}`).join(" "), [points]);
+
+  // 描画可能領域（グリッド線用）
+  const W = VB_WIDTH - PAD_LEFT - PAD_RIGHT;
+  const H = VB_HEIGHT - PAD_TOP - PAD_BOTTOM;
 
   return (
     <div className="w-full">
@@ -135,6 +144,9 @@ export default function HistoryLineChart({ series }: Props) {
       </div>
 
       {/* X軸ラベル（下） */}
+      {/* NOTE: series が増えるとラベルが重なる可能性あり。
+    現状は週次/⽉次で点数が少ない想定のため justify-between で表示。
+    将来的に点数が増える場合は、間引き（例: 2件に1件表示）や両端のみ表示などを検討する。 */}
       <div className="mt-2 flex items-center justify-between text-[10px] text-gray-500">
         {series.map((p, i) => (
           <div key={`${p.period_start}-${i}`}>{label(p.period_start)}</div>
