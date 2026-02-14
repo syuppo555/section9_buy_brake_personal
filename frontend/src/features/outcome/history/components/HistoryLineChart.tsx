@@ -144,6 +144,9 @@ export default function HistoryLineChart({ series }: Props) {
       </div>
 
       {/* X軸ラベル（下） */}
+      {/* NOTE: series が増えるとラベルが重なる可能性あり。
+    現状は週次/⽉次で点数が少ない想定のため justify-between で表示。
+    将来的に点数が増える場合は、間引き（例: 2件に1件表示）や両端のみ表示などを検討する。 */}
       <div className="mt-2 flex items-center justify-between text-[10px] text-gray-500">
         {series.map((p, i) => (
           <div key={`${p.period_start}-${i}`}>{label(p.period_start)}</div>
