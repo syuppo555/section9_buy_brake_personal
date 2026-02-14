@@ -60,7 +60,7 @@ def recommend_keep_hours(level: AddictionLevel) -> int:
 def evaluate_assessment(answers: list[int]) -> AssessmentResult:
     s = score_answers(answers)
     lvl = classify(s)
-    rec = recommended_keep_hours(lvl)
+    rec = recommend_keep_hours(lvl)
 
     return AssessmentResult(
         score=s, 
