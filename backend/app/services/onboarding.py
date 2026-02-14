@@ -54,7 +54,7 @@ def score_answers(answers: Iterable[int]) -> int:
 
 def classify(score: int) -> AddictionLevel:
     if not (0 <= score <= QUESTION_COUNT):
-        raise ValueError(f"Score must be between 0 and {QUESTION_COUNT}")
+        raise ValueError(f"Score must be between 0 and {QUESTION_COUNT}, got {score}")
     
     for level, config in LEVEL_CONFIG.items():
         if score <= config["max_score"]:
@@ -63,7 +63,10 @@ def classify(score: int) -> AddictionLevel:
     raise ValueError("Invalid score range")
 
 def recommend_keep_hours(level: AddictionLevel) -> int:
-    return LEVEL_CONFIG[level]["hours"]
+    try:
+        return LEVEL_CONFIG[level]["hours"]
+    except KeyError:
+        raise ValueError(f"Unsupported addiction level: {level}")
 
 
 def evaluate_assessment(answers: Iterable[int]) -> AssessmentResult:
