@@ -10,6 +10,9 @@ import Card from "@/components/ui/Card";
 import { getProductDetail } from "@/features/discovery/api";
 import type { ProductDetail } from "@/features/discovery/types";
 
+// ✅ 追加
+import KeepForm from "./KeepForm";
+
 type Props = {
   params: Promise<{ external_product_id: string }>; // ✅ Promise にする
 };
@@ -58,20 +61,28 @@ export default async function ProductDetailPage({ params }: Props) {
               <p className="text-sm text-gray-600">{product.shop_name}</p>
             ) : null}
 
+            {/* ✅ 価格 */}
             <p className="text-2xl font-bold text-purple-700">
               ¥{product.price_yen.toLocaleString()}
             </p>
 
+            {/* ✅ ここにKeepフォームを設置 */}
+            <KeepForm
+              source={product.source}
+              external_product_id={product.external_product_id}
+              product_name={product.product_name}
+              price_yen={product.price_yen}
+              product_url={product.product_url}
+              image_url={mainImage}
+              shop_name={product.shop_name}
+            />
+
+            {/* ✅ 説明文 */}
             {product.description ? (
               <p className="pt-2 text-sm text-gray-700 whitespace-pre-wrap">
                 {product.description}
               </p>
             ) : null}
-          </div>
-
-          {/* 次のタスクでここに「キープ理由入力＋キープ追加ボタン」を入れる */}
-          <div className="mt-6 text-xs text-gray-500">
-            次：キープ理由入力UIとPOST /keeps をここに追加
           </div>
         </Card>
       </main>
