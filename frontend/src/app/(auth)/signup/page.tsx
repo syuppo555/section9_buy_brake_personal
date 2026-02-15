@@ -4,6 +4,7 @@
 import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
+import AppFrame from "@/components/ui/AppFrame";
 import PageHeader from "@/components/ui/PageHeader";
 import Card from "@/components/ui/Card";
 import TextInput from "@/components/ui/TextInput";
@@ -132,9 +133,10 @@ export default function SignupPage() {
   };
 
   return (
-    <div className="h-full">
+    <AppFrame>
+      {" "}
+      {/* ★ここがスマホ枠になる */}
       <PageHeader title="新規登録" />
-
       <div className="p-5 space-y-4">
         {/* Step1: 新規登録 */}
         <Card>
@@ -229,6 +231,6 @@ export default function SignupPage() {
           </Card>
         )}
       </div>
-    </div>
+    </AppFrame>
   );
 }
