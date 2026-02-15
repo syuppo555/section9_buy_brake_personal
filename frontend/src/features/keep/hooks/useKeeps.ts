@@ -3,6 +3,11 @@ import { useEffect, useState } from "react";
 
 export type Keep = {
   id: string;
+
+  // ✅ 追加（詳細で同じ商品判定に使う）🍇
+  source: string;
+  external_product_id: string;
+
   product_name: string;
   price_yen: number;
   status: string;

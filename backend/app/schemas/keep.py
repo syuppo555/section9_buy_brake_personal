@@ -29,6 +29,10 @@ class KeepListItem(BaseModel):
     id: str
     status: str
 
+     # ✅ 追加：同じ商品判定に必要🍇
+    source: str
+    external_product_id: str
+
     # 商品情報
     product_name: str
     product_image_url: Optional[str]

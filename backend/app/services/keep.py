@@ -251,6 +251,9 @@ class KeepService:
                 "keep_until": keep.keep_until.isoformat(),
                 "is_expired": is_expired,
                 "remaining_seconds": remaining_seconds,
+                # ✅ 追加b（同じ商品か判定するため）🍇
+                "source": keep.source,
+                "external_product_id": keep.external_product_id,
             })
 
         return result

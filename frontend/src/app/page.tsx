@@ -10,7 +10,7 @@ export default function Home() {
   useEffect(() => {
     (async () => {
       try {
-        const res = await fetch("http://localhost:8000/api/v1/users/me");
+        const res = await fetch("/api/v1/users/me");
 
         if (!res.ok) {
           setError(`Fetch failed: ${res.status}`);
