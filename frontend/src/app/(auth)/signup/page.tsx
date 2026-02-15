@@ -1,4 +1,4 @@
-// frontend/src/app/(auth)/signup/page.tsx
+// frontend/src/app/(auth)/signup/page.tsx 🍇
 "use client";
 
 import { useMemo, useRef, useState } from "react";
@@ -65,7 +65,10 @@ export default function SignupPage() {
   const scrollToAssessment = () => {
     // 画面が切り替わったあとに動かす
     setTimeout(() => {
-      assessmentRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      assessmentRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
     }, 0);
   };
 
@@ -134,9 +137,9 @@ export default function SignupPage() {
 
   return (
     <AppFrame>
-      {" "}
       {/* ★ここがスマホ枠になる */}
       <PageHeader title="新規登録" />
+
       <div className="p-5 space-y-4">
         {/* Step1: 新規登録 */}
         <Card>
@@ -187,6 +190,12 @@ export default function SignupPage() {
 
                 {ASSESSMENT_QUESTIONS.map((q, idx) => {
                   const v = answers[q.id];
+                  const yesSelected = v === true;
+                  const noSelected = v === false;
+
+                  // ✅ 選択中だけ色を変える（未選択はそのまま）
+                  const selectedClass = "bg-purple-600 text-white border-purple-600";
+
                   return (
                     <div key={q.id} className="rounded-md border p-3">
                       <div className="text-sm">
@@ -194,12 +203,19 @@ export default function SignupPage() {
                       </div>
 
                       <div className="mt-2 flex gap-2 items-center">
-                        <OutlineButton onClick={() => setYesNo(q.id, true)}>YES</OutlineButton>
-                        <OutlineButton onClick={() => setYesNo(q.id, false)}>NO</OutlineButton>
+                        <OutlineButton
+                          onClick={() => setYesNo(q.id, true)}
+                          className={yesSelected ? selectedClass : ""}
+                        >
+                          YES
+                        </OutlineButton>
 
-                        <span className="text-xs text-gray-600">
-                          {v === null ? "未選択" : v ? "YES" : "NO"}
-                        </span>
+                        <OutlineButton
+                          onClick={() => setYesNo(q.id, false)}
+                          className={noSelected ? selectedClass : ""}
+                        >
+                          NO
+                        </OutlineButton>
                       </div>
                     </div>
                   );
@@ -214,7 +230,10 @@ export default function SignupPage() {
                   <div className="rounded-md border p-3 text-sm space-y-1">
                     <div>スコア：{result.score}</div>
                     <div>レベル：{result.level}</div>
-                    <div>おすすめ保留時間：{result.recommended_keep_duration_hours}時間</div>
+                    <div>
+                      おすすめ保留時間：
+                      {result.recommended_keep_duration_hours}時間
+                    </div>
                     <div>現在の保留時間：{result.keep_duration_hours}時間</div>
                     <div>
                       選べる保留時間：
