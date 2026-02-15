@@ -6,6 +6,8 @@ from uuid import UUID
 
 PiggybankTier = Literal["black", "pink", "silver", "gold"]
 
+Tone = Literal["light", "gentle", "coach", "stop"]
+
 class StatsSnapshot(BaseModel):
     deleted_count: int
     deleted_amount_yen: int
@@ -13,7 +15,7 @@ class StatsSnapshot(BaseModel):
 
 class LlmConfirmRequest(BaseModel):
     keep_id: UUID
-    stage: Literal[1, 2]
+    stage: Optional[Literal[1, 2]] = None
     stats: Optional[StatsSnapshot] = None
 
 class LlmEncourageRequest(BaseModel):
@@ -21,5 +23,6 @@ class LlmEncourageRequest(BaseModel):
     stats: Optional[StatsSnapshot] = None
     
 class LlmMessageResponse(BaseModel):
+    tone: Tone
     message: str
 
