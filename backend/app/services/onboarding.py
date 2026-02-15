@@ -3,10 +3,17 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Iterable
-from app.models.user import AddictionLevel
 from uuid import UUID
 
-# --- 定数 ---
+from sqlalchemy.orm import Session
+
+from app.models.user import AddictionLevel
+from app.repositories.user_repository import UserRepository
+from app.repositories.addiction_assessment_repository import AddictionAssessmentRepository
+
+# ==============================
+# 定数
+# ==============================
 
 QUESTION_COUNT = 20
 
@@ -31,6 +38,9 @@ LEVEL_CONFIG = {
     },
 }
 
+# ==============================
+# 戻り値DTO
+# ==============================
 @dataclass(frozen=True)
 class AssessmentResult:
     score: int
@@ -38,8 +48,9 @@ class AssessmentResult:
     recommended_keep_duration_hours: int
 
 
-# --- 純粋関数群 ---
-
+# ==============================
+# 純粋ロジック（DB非依存）
+# ==============================
 def score_answers(answers: Iterable[int]) -> int:
     answers = list(answers)
 
@@ -79,32 +90,44 @@ def evaluate_assessment(answers: Iterable[int]) -> AssessmentResult:
         level=lvl, 
         recommended_keep_duration_hours=rec)
 
-# --- DB連携系 ---
+# ==============================
+# DB連携処理（同期）
+# ==============================
 def create_assessment(
-        user_id: UUID,
+        user,
         answers: list[int],
         checklist_version: str,
-        assessment_repo,
-        user_repo,
+        assessment_repo: AddictionAssessmentRepository,  
+        user_repo: UserRepository,                       
+        db: Session,                                    
 ) -> AssessmentResult:
+    """
+    依存症診断を実行し、
+    1. addiction_assessments に保存
+    2. users テーブルに結果反映
+    """
     
-    # ① ロジック評価（純粋関数）
+    # ① ロジック評価（純粋関数））
     result = evaluate_assessment(answers)
     
-    # ② assessment 保存
+    # ② addiction_assessments 保存
     assessment_repo.create(
-        user_id=user_id,
+        user_id=user.id,
         score=result.score,
-        level=result.level,
+        level=result.level.value, # SMALLINT保存
         recommended_keep_duration_hours=result.recommended_keep_duration_hours,
         checklist_version=checklist_version,
     )
 
     # ③ users テーブル更新
-    user_repo.update_recommended_keep_duration(
-        user_id=user_id,
+    user_repo.apply_assessment_result(
+        user=user,
+        level=result.level.value,
         recommended_keep_duration_hours=result.recommended_keep_duration_hours,
-        addiction_level=result.level,
+        keep_duration_hours_if_empty=result.recommended_keep_duration_hours,
     )
-
+    
+    # ④ まとめてcommit（重要）
+    db.commit()
+    
     return result
