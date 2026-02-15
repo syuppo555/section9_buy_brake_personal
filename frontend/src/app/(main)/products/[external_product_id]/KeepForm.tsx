@@ -35,25 +35,38 @@ export default function KeepForm(props: KeepFormProps) {
   const [message, setMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // ✅ Keep一覧を取得（Keep中かの判定に使う）
-  const { keeps } = useKeeps();
+  // ✅ loading を使う
+  const { keeps, loading } = useKeeps();
 
-  // ✅ いまの商品のKeepがあるか（status=keeping想定）
+  // ✅ loadingが終わってから「同じ商品がKeep中か」を判定
   const isKeepingThis = useMemo(() => {
-    return keeps?.some(
-      (k) =>
+    if (loading) return false;
+
+    return keeps.some((k) => {
+      return (
         k.source === props.source &&
         k.external_product_id === props.external_product_id &&
-        k.status === "keeping",
-    );
-  }, [keeps, props.source, props.external_product_id]);
+        k.status === "keeping"
+      );
+    });
+  }, [keeps, loading, props.source, props.external_product_id]);
 
   // ✅ reasonが空なら押せない（次フェーズ要件をここで実装）
   const isReasonEmpty = reason.trim().length === 0;
 
-  // ✅ 押せる条件：送信中ではない + reasonあり + すでにKeep中ではない
-  const isDisabled = isSubmitting || isReasonEmpty || Boolean(isKeepingThis);
+  // ✅ 押せない条件：確認中 / 送信中 / reason空 / すでにKeep中
+  const isDisabled = loading || isSubmitting || isReasonEmpty || isKeepingThis;
 
+  // ✅ ボタン文言（スクショの状態にしやすい）
+  const buttonLabel = loading
+    ? "確認中..."
+    : isKeepingThis
+      ? "♡ すでにKeep中"
+      : isSubmitting
+        ? "送信中..."
+        : "♡ キープに追加";
+
+  // ... handleKeep は isDisabled ガード＋成功後 /keeps へ router.push("/keeps") のままでOK
   const handleKeep = async () => {
     // ✅ 入口でガード（ボタン無効でも保険で防ぐ）
     if (isDisabled) return;
@@ -108,13 +121,6 @@ export default function KeepForm(props: KeepFormProps) {
     }
   };
 
-  // ✅ ボタンの表示文言
-  const buttonLabel = isKeepingThis
-    ? "♡ すでにKeep中"
-    : isSubmitting
-      ? "送信中..."
-      : "♡ キープに追加";
-
   return (
     <div className="mt-6 space-y-3">
       <p className="text-xs text-gray-600">キープする理由を入力してください</p>
@@ -125,9 +131,9 @@ export default function KeepForm(props: KeepFormProps) {
         value={reason}
         onChange={(e) => setReason(e.target.value)}
         rows={3}
+        disabled={loading || isKeepingThis} // ✅ Keep中や確認中は入力も止める
       />
 
-      {/* ✅ reason未入力でdisabled + Keep中もdisabled + 送信中もdisabled */}
       <button
         type="button"
         className="w-full rounded-2xl py-3 text-sm font-semibold text-white bg-gradient-to-r from-purple-500 to-blue-500 disabled:opacity-60"
@@ -137,8 +143,8 @@ export default function KeepForm(props: KeepFormProps) {
         {buttonLabel}
       </button>
 
-      {/* ✅ reason未入力のヒント（幼稚園向け：何をしたらいいかを表示） */}
-      {isReasonEmpty ? (
+      {/* loading中はヒントを出さない */}
+      {!loading && isReasonEmpty && !isKeepingThis ? (
         <p className="text-center text-xs text-gray-500">理由を入力するとボタンが押せます</p>
       ) : null}
 
