@@ -21,7 +21,7 @@ export default function AppFrame({ children }: { children: ReactNode }) {
             flex flex-col
             h-[956px] w-[440px]      /* スマホサイズ固定 */
             rounded-[32px]          /* 角丸（スマホ感） */
-            overflow-hidden         /* はみ出し防止 */
+            overflow-y-auto         /* はみ出し防止 */
             bg-gradient-to-b from-purple-100 to-blue-100
             shadow-2xl              /* 本体の影 */
             "
