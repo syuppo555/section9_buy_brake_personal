@@ -8,7 +8,8 @@ from uuid import UUID
 from sqlalchemy.orm import Session
 
 from app.models.user import AddictionLevel
-
+from app.repositories.user_repository import UserRepository
+from app.repositories.addiction_assessment_repository import AddictionAssessmentRepository
 
 # ==============================
 # 定数
@@ -96,18 +97,15 @@ def create_assessment(
         user,
         answers: list[int],
         checklist_version: str,
-        assessment_repo,
-        user_repo,
-        db,
+        assessment_repo: AddictionAssessmentRepository,  
+        user_repo: UserRepository,                       
+        db: Session,                                    
 ) -> AssessmentResult:
     """
     依存症診断を実行し、
     1. addiction_assessments に保存
     2. users テーブルに結果反映
     """
-
-    result = evaluate_assessment(answers)
-    
     
     # ① ロジック評価（純粋関数））
     result = evaluate_assessment(answers)
