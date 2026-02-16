@@ -202,17 +202,19 @@ export default function SignupPage() {
                         {idx + 1}. {q.text}
                       </div>
 
-                      <div className="mt-2 flex gap-2 items-center">
+                      <div className="mt-2 flex gap-2">
                         <OutlineButton
+                          fullWidth={false}
                           onClick={() => setYesNo(q.id, true)}
-                          className={yesSelected ? selectedClass : ""}
+                          className={`flex-1 ${yesSelected ? selectedClass : ""}`}
                         >
                           YES
                         </OutlineButton>
 
                         <OutlineButton
+                          fullWidth={false}
                           onClick={() => setYesNo(q.id, false)}
-                          className={noSelected ? selectedClass : ""}
+                          className={`flex-1 ${noSelected ? selectedClass : ""}`}
                         >
                           NO
                         </OutlineButton>
