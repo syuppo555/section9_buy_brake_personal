@@ -1,39 +1,84 @@
-from fastapi import APIRouter, Depends
+# backend/app/api/v1/endpoints/llm.py
+from typing import Optional
+
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.db.session import get_db
-from app.schemas.llm import  (
+from app.api.deps import get_current_user, get_db
+from app.repositories.keep_repository import KeepRepository
+from app.schemas.llm import (
     LlmConfirmRequest,
     LlmEncourageRequest,
     LlmMessageResponse,
 )
+from app.models.user import AddictionLevel
 
 router = APIRouter()
+
+# ==============================
+# 補助関数（MVPルール分岐用）
+# ==============================
+def _format_yen(price_yen: Optional[int]) -> str:
+    return f"¥{price_yen:,}" if isinstance(price_yen, int) else "¥?"
+
+def _level_to_tone(level: Optional[int]) -> str:
+    if level == AddictionLevel.low:
+        return "light"
+    if level == AddictionLevel.medium:
+        return "gentle"
+    if level == AddictionLevel.high:
+        return "coach"
+    if level == AddictionLevel.critical:
+        return "stop"
+    return "gentle"
+
+def _build_message(tone: str, price_yen: Optional[int]) -> str:
+    price = _format_yen(price_yen)
+    templates = {
+        "light":  f"{price}の買い物です。今すぐじゃなくても大丈夫かも？",
+        "gentle": f"{price}の買い物です。本当に今必要ですか？",
+        "coach":  f"{price}の買い物です。「必要」と「欲しい」を分けて考えてみよう。",
+        "stop":   f"{price}の買い物です。いったん保留にして、落ち着いてから判断しよう。",
+    }
+    return templates.get(tone, f"{price}の買い物です。本当に今必要ですか？")
+
+# ==============================
+# confirm
+# ==============================
 
 @router.post(
     "/confirm",
     response_model=LlmMessageResponse,
-    summary="購入前の問いかけ文を生成（MVP: 定型文）",
-    description=(
-        "購入前の確認メッセージを返します。\n"
-        "- MVPでは定型文で返却\n"
-        "- stats は将来の文面分岐のため任意で受け取れる形"
-    ),
+    summary="購入前の問いかけ文を生成（MVP: ルール分岐）",
 )
+def post_llm_confirm(
+    payload: LlmConfirmRequest,
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),
+):
+    if current_user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="認証ユーザーを取得できません（current_user が None）",
+        )
 
-# NOTE:
-# - stageごとの文言は将来 dict に切り出す予定
-# - stats.piggybank_tier を使った文面分岐は後続タスク
-# TODO:
-# - OpenAI API を使った動的メッセージ生成に置き換える
+    keep_repo = KeepRepository(db)
 
-def post_llm_confirm(payload: LlmConfirmRequest, db: Session = Depends(get_db)):
-    if payload.stage == 1:
-        msg = "この商品、本当に今必要？一度だけ理由を確認してみよう。"
-    else:
-        msg = "最終確認：明日でも困らない？本当に買う？"
+    keep = keep_repo.get_by_id_and_user(
+        keep_id=payload.keep_id,
+        user_id=current_user.id,
+    )
 
-    return LlmMessageResponse(message=msg)
+    if keep is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="keep not found",
+        )
+
+    tone = _level_to_tone(current_user.addiction_level)
+    message = _build_message(tone, keep.price_yen)
+
+    return LlmMessageResponse(tone=tone, message=message)
 
 @router.post(
     "/encourage",
@@ -69,5 +114,5 @@ def post_llm_encourage(
     else:  # gold
         msg = "素晴らしい判断です。習慣としてしっかり身についています。"
 
-    return LlmMessageResponse(message=msg)
+    return LlmMessageResponse(tone="gentle", message=msg)
 
