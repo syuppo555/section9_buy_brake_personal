@@ -24,12 +24,29 @@ class UserRepository:
     # ------------------------------
     # ② Firebaseログイン時の upsert
     # ------------------------------
-    def upsert_from_firebase(self, firebase_uid: str, email: str | None) -> User:
+    def upsert_from_firebase(
+        self,
+        firebase_uid: str,
+        email: str | None
+    ) -> User:
+        """
+        Firebase UID をキーにユーザー取得。
+        存在しなければ作成（初回ログイン）。
+
+        - 競合対策あり
+        - flushまで実行（commitはしない）
+        """
+
         user =  self.get_by_firebase_uid(firebase_uid)
 
         if user is None:
-            user = User(firebase_uid=firebase_uid, email=email)
+            user = User(
+                firebase_uid=firebase_uid,
+                email=email,
+                plan_status="free",
+            )
             self.db.add(user)
+
             try:
                 self.db.flush()  # INSERT をここで確定（commit ではない）
                 return user
@@ -50,7 +67,10 @@ class UserRepository:
     # ------------------------------
     # ③ キープ時間更新
     # ------------------------------
-    def update_keep_duration(self, user: User, keep_duration_hours: int) -> User:
+    def update_keep_duration(
+        self,
+        user: User, keep_duration_hours: int
+    ) -> User:
         user.keep_duration_hours = keep_duration_hours
         self.db.flush()
         return user
@@ -65,6 +85,13 @@ class UserRepository:
         recommended_keep_duration_hours: int,
         keep_duration_hours_if_empty: int,
     ) -> User:
+        """
+        assessment結果を users テーブルへ反映。
+
+        - addiction_level 更新
+        - recommended_keep_duration_hours 更新
+        - 初回のみ keep_duration_hours 自動セット
+        """
         user.addiction_level = level
         user.recommended_keep_duration_hours = recommended_keep_duration_hours
         

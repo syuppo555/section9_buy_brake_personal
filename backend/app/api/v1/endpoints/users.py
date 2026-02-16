@@ -1,131 +1,83 @@
 # backend/app/api/v1/endpoints/users.py
+"""
+Users API
+
+責務:
+- 認証済みユーザー情報の取得
+- ユーザー設定の更新（例: keep_duration_hours）
+
+前提:
+- /api/v1 以下は router レベルで認証必須
+- get_current_user は常に User モデルを返す
+- ユーザーの自動作成は deps 層で実施済み
+"""
+
 from __future__ import annotations
 
 from typing import Any, Mapping, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_db
 from app.models.user import User
 from app.schemas.user import MeOut, MePatchIn
 
+
 router = APIRouter()
 
-
-def _pick(mapping_or_obj: Any, key: str) -> Optional[str]:
-    """
-    get_current_user の戻り値が dict でもオブジェクトでも None でも落ちない取り出し。
-    """
-    if mapping_or_obj is None:
-        return None
-    if isinstance(mapping_or_obj, Mapping):
-        v = mapping_or_obj.get(key)
-        return v if isinstance(v, str) and v else None
-    v = getattr(mapping_or_obj, key, None)
-    return v if isinstance(v, str) and v else None
-
-
-def _resolve_auth_identity(current_user: Any) -> tuple[Optional[str], Optional[str]]:
-    """
-    互換レイヤー:
-      - 将来: current_user が {"uid": "...", "email": "..."} を返す（Firebase検証後）
-      - 現在: current_user が User(firebase_uid=...) を返す（devスタブ）
-    のどちらでも動くように uid/firebase_uid を吸収する。
-
-    戻り値:
-      (firebase_uid, email)
-    """
-    # ✅ 将来の本命: uid
-    uid = _pick(current_user, "uid")
-    # ✅ 現在のスタブ: firebase_uid
-    firebase_uid = uid or _pick(current_user, "firebase_uid")
-    # email は dict でも User.email でも拾える
-    email = _pick(current_user, "email")
-    return firebase_uid, email
-
-
-def _get_or_create_user(db: Session, firebase_uid: str, email: str | None) -> User:
-    """
-    firebase_uid をキーに User を取得。なければ作成。
-    user_repository.py を触らない制約のため、ここで同期ORM操作を完結させる。
-    """
-    q = select(User).where(User.firebase_uid == firebase_uid)
-    user = db.execute(q).scalar_one_or_none()
-
-    if user is None:
-        user = User(
-            firebase_uid=firebase_uid,
-            email=email,
-            # plan_status が NOT NULL の可能性を考えて安全側で入れる
-            plan_status="free",
-        )
-        db.add(user)
-        try:
-            db.flush()  # INSERT をここで確定（commitではない）
-        except IntegrityError:
-            # 競合（別リクエストが先に作成）したので取り直す
-            db.rollback()
-            user = db.execute(q).scalar_one_or_none()
-            if user is None:
-                raise
-
-    # email は変わり得るので上書き
-    if email and user.email != email:
-        user.email = email
-        db.flush()
-
-    return user
-
+# ============================================================
+# GET /api/v1/users/me
+# ============================================================
 
 @router.get("/me", response_model=MeOut)
-def get_me(
-    db: Session = Depends(get_db),
-    current_user=Depends(get_current_user),
-):
-    firebase_uid, email = _resolve_auth_identity(current_user)
+def get_me(current_user: User = Depends(get_current_user)):
+    """
+    認証済みユーザーの情報を返す。
 
-    if not firebase_uid:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Missing auth user",
-        )
+    - Firebaseトークン検証済み
+    - DBに存在しない場合は deps 層で自動作成済み
+    """
+    return current_user
 
-    user = _get_or_create_user(db, firebase_uid=firebase_uid, email=email)
-    db.commit()
-    db.refresh(user)
-    return user
-
+# ============================================================
+# PATCH /api/v1/users/me
+# ============================================================
 
 @router.patch("/me", response_model=MeOut)
 def patch_me(
     body: MePatchIn,
     db: Session = Depends(get_db),
-    current_user=Depends(get_current_user),
+    current_user: User = Depends(get_current_user),
 ):
-    firebase_uid, email = _resolve_auth_identity(current_user)
+    """
+    ユーザー設定の更新。
 
-    if not firebase_uid:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Missing auth user",
-        )
+    現在対応:
+    - keep_duration_hours の更新
 
-    user = _get_or_create_user(db, firebase_uid=firebase_uid, email=email)
+    バリデーション:
+    - 許可値: 24, 72, 192, 336
+    """
 
+    # -----------------------------
+    # keep_duration_hours 更新
+    # -----------------------------
     if body.keep_duration_hours is not None:
         if body.keep_duration_hours not in (24, 72, 192, 336):
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="keep_duration_hours must be one of [24,72,192,336]",
+                detail="keep_duration_hours must be one of [24, 72, 192, 336]",
             )
-        user.keep_duration_hours = body.keep_duration_hours
-        db.flush()
+        
+        current_user.keep_duration_hours = body.keep_duration_hours
 
+    # -----------------------------
+    # DB反映
+    # -----------------------------
     db.commit()
-    db.refresh(user)
-    return user
+    db.refresh(current_user)
+
+    return current_user
 
 
