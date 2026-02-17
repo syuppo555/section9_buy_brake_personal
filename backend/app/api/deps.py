@@ -36,7 +36,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import settings
-from app.core.security import verify_firebase_token  # ⭐追加
+from app.core.security import verify_firebase_token, FirebaseTokenError, FirebaseInitializationError
 from app.models.user import User
 from app.repositories.user_repository import UserRepository
 
@@ -109,7 +109,7 @@ def get_current_user(
     # --------------------------------------------------------
     try:
         decoded_token = verify_firebase_token(id_token)
-    except Exception:
+    except (FirebaseTokenError, FirebaseInitializationError):
         # verify側で発生した例外を500にせず401に正規化
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -133,9 +133,5 @@ def get_current_user(
     # --------------------------------------------------------
     repo = UserRepository(db)
     user = repo.upsert_from_firebase(firebase_uid, email)
-    
-    # commitはdepsで責任を持つ（flushではなく確定）
-    db.commit()
-    db.refresh(user)
     
     return user
