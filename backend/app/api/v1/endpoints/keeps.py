@@ -6,6 +6,7 @@ from uuid import UUID
 
 
 from app.schemas.keep import CreateKeepRequest, KeepResponse, KeepListItem
+from app.schemas.keep_event import CreateKeepEventRequest, KeepEventResponse
 from app.core.exceptions import KeepValidationError
 from app.api.deps import get_current_user, get_db
 from app.repositories.keep_repository import KeepRepository
@@ -232,3 +233,60 @@ def mark_redirected(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(e),
         )
+# ==============================
+# POST /api/v1/keeps/{id}/events
+# ==============================
+@router.post(
+    "/{keep_id}/events",
+    status_code=status.HTTP_201_CREATED,
+    response_model=KeepEventResponse,
+    summary="keepの行動ログを記録する",
+    description=(
+        "keepに紐づくイベントを保存します。\n"
+        "event_type: confirm_shown / confirm_yes / confirm_no\n"
+        "payload: 任意（例: {\"from\": \"confirm_modal\"}）"
+    ),
+)
+def create_keep_event(
+    keep_id: UUID,
+    payload: CreateKeepEventRequest,
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),
+):
+    """
+    keep に紐づく行動ログを記録する
+    例：confirm_shown / confirm_yes / confirm_no
+    """
+    if current_user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="認証ユーザーを取得できません（current_user が None）",
+        )
+
+    keep_repo = KeepRepository(db)
+    keep_event_repo = KeepEventRepository(db)
+
+    # ① keep が「自分のもの」か確認
+    keep = keep_repo.get_by_id_and_user(
+        keep_id=keep_id,
+        user_id=current_user.id,
+    )
+    if keep is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="keep not found",
+        )
+
+    # ② event を保存
+    event = keep_event_repo.create(
+        user_id=current_user.id,
+        keep_id=keep_id,
+        event_type=payload.event_type,
+        payload=payload.payload,
+    )
+
+    return {
+        "id": event.id,
+        "keep_id": keep_id,
+        "event_type": event.event_type,
+    }
