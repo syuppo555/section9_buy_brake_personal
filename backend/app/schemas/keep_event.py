@@ -16,3 +16,10 @@ class CreateKeepEventRequest(BaseModel):
         if v2 not in ALLOWED_EVENT_TYPES:
             raise ValueError(f"event_type must be one of {sorted(ALLOWED_EVENT_TYPES)}")
         return v2
+
+from uuid import UUID
+
+class KeepEventResponse(BaseModel):
+    id: UUID
+    keep_id: UUID
+    event_type: str

@@ -6,7 +6,7 @@ from uuid import UUID
 
 
 from app.schemas.keep import CreateKeepRequest, KeepResponse, KeepListItem
-from app.schemas.keep_event import CreateKeepEventRequest
+from app.schemas.keep_event import CreateKeepEventRequest, KeepEventResponse
 from app.core.exceptions import KeepValidationError
 from app.api.deps import get_current_user, get_db
 from app.repositories.keep_repository import KeepRepository
@@ -239,6 +239,13 @@ def mark_redirected(
 @router.post(
     "/{keep_id}/events",
     status_code=status.HTTP_201_CREATED,
+    response_model=KeepEventResponse,
+    summary="keepの行動ログを記録する",
+    description=(
+        "keepに紐づくイベントを保存します。\n"
+        "event_type: confirm_shown / confirm_yes / confirm_no\n"
+        "payload: 任意（例: {\"from\": \"confirm_modal\"}）"
+    ),
 )
 def create_keep_event(
     keep_id: UUID,
@@ -279,7 +286,7 @@ def create_keep_event(
     )
 
     return {
-        "id": str(event.id),
-        "keep_id": str(keep_id),
+        "id": event.id,
+        "keep_id": keep_id,
         "event_type": event.event_type,
     }
