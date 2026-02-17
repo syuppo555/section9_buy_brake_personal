@@ -10,6 +10,7 @@ from app.schemas.llm import (
     LlmConfirmRequest,
     LlmEncourageRequest,
     LlmMessageResponse,
+    Tone,
 )
 from app.models.user import AddictionLevel
 
@@ -21,16 +22,14 @@ router = APIRouter()
 def _format_yen(price_yen: Optional[int]) -> str:
     return f"¥{price_yen:,}" if isinstance(price_yen, int) else "¥?"
 
-def _level_to_tone(level: Optional[int]) -> str:
-    if level == AddictionLevel.low:
-        return "light"
-    if level == AddictionLevel.medium:
-        return "gentle"
-    if level == AddictionLevel.high:
-        return "coach"
-    if level == AddictionLevel.critical:
-        return "stop"
-    return "gentle"
+def _level_to_tone(level: Optional[int]) -> Tone:
+    mapping: dict[int, Tone] = {
+        AddictionLevel.low: "light",
+        AddictionLevel.medium: "gentle",
+        AddictionLevel.high: "coach",
+        AddictionLevel.critical: "stop",
+    }
+    return mapping.get(level, "gentle")
 
 def _build_message(tone: str, price_yen: Optional[int]) -> str:
     price = _format_yen(price_yen)
@@ -94,6 +93,7 @@ def post_llm_confirm(
 def post_llm_encourage(
     payload: LlmEncourageRequest,
     db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),
 ):
     """
     keep を削除（断念）した直後に表示する
@@ -102,6 +102,27 @@ def post_llm_encourage(
     - 現在は固定文言＋tier分岐のみ
     - OpenAI 連携は後続タスク
     """
+
+    if current_user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="認証ユーザーを取得できません（current_user が None）",
+        )
+
+    keep_repo = KeepRepository(db)
+    keep = keep_repo.get_by_id_and_user(
+        keep_id=payload.keep_id,
+        user_id=current_user.id,
+    )
+
+    if keep is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="keep not found",
+        )
+
+    # NOTE: stats が None の場合は暫定で "black" 扱い（現状挙動維持）。
+    # stats を必須にするかはフロント送信仕様と合わせて要検討。
 
     tier = payload.stats.piggybank_tier if payload.stats else "black"
 
