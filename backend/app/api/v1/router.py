@@ -1,14 +1,17 @@
+# backend/app/api/v1/router.py
 """
 集約用ルーター
-ここで各エンドポイントをまとめます。これにより main.py がスッキリします。
+
+- /api/v1 以下をまとめる
+- ここで Firebase 認証を強制する
+- main.py をシンプルに保つ
 """
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
-"""
-該当ファイルの上部の import と 下部の include_router の 2箇所セット でコメントを外してね！
-# 👇1. 【インポート】新しいファイルを作ったら、ここのコメントを外してください
-"""
+from app.api.deps import get_current_user  # ⭐ 追加
+
+# 👇 各エンドポイント
 from app.api.v1.endpoints import (
     users,
     products,
@@ -16,24 +19,29 @@ from app.api.v1.endpoints import (
     llm,
     stats,
     assessments,
-    #billing,
+    #billing ← webhookは別扱いにする
 )
 
-api_router = APIRouter()
+# ============================================================
+# 🔐 /api/v1 以下はすべて Bearer 必須
+# ============================================================
+
+api_router = APIRouter(
+    prefix="/api/v1",
+    dependencies=[Depends(get_current_user)],  # ⭐ ここが重要
+)
 
 """
 ===============================
-各エンドポイントのルーターを登録
+各エンドポイント登録
 ===============================
-👇 2. 【ルーター登録】上記でインポートしたものだけ、コメントを外してください
-prefix をつけることで、users へのアクセスは http://localhost:8000/api/v1/users になります
 """
 api_router.include_router(users.router, prefix="/users", tags=["Users"])
 api_router.include_router(products.router, prefix="/products", tags=["Products"])
 api_router.include_router(keeps.router, prefix="/keeps", tags=["Keeps"])
 api_router.include_router(llm.router, prefix="/llm", tags=["LLM"])
-
-
 api_router.include_router(stats.router, prefix="/stats", tags=["Stats"])
 api_router.include_router(assessments.router, prefix="/assessments", tags=["Assessments"])
+
+# ⚠ billing は webhook があるため別扱い推奨
 # api_router.include_router(billing.router, prefix="/billing", tags=["Billing"])

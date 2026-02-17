@@ -14,10 +14,20 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# 2. ルーター登録（一箇所で管理）
-app.include_router(api_router, prefix="/api/v1")
+# ============================================================
+# 公開エンドポイント
+# ============================================================
+
+@app.get("/health")
+def health():
+    return {"status": "ok"}
 
 @app.get("/")
 def read_root():
-    return {"message": "Hello from FastAPI!"}
+    return {"message": "Buy Brake API is running"}
 
+# ============================================================
+# 🔐 認証必須API（/api/v1 以下）
+# ============================================================
+
+app.include_router(api_router)
