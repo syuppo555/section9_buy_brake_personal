@@ -1,10 +1,12 @@
-//frontend/src/features/keep/confirm/ConfirmContent.tsx
+// frontend/src/features/keep/confirm/ConfirmContent.tsx
 "use client";
+
+import { useEffect, useRef } from "react";
 
 import Card from "@/components/ui/Card";
 import OutlineButton from "@/components/ui/OutlineButton";
 import PrimaryButton from "@/components/ui/PrimaryButton";
-import { postPurchaseIntent, postRedirected } from "@/features/keep/api";
+import { postKeepEvent, postPurchaseIntent, postRedirected } from "@/features/keep/api";
 import { useKeeps } from "@/features/keep/hooks/useKeeps";
 
 function extractLockedMessage(err: unknown): string | null {
@@ -34,7 +36,27 @@ export default function ConfirmContent({
   onCancel: (priceYen: number) => void;
   onDelete: (id: string) => Promise<void>;
 }) {
+  // ✅ StrictMode等での二重送信を防ぐ
+  const shownSentRef = useRef(false);
+  const yesInFlightRef = useRef(false);
+  const noInFlightRef = useRef(false);
+
+  // ✅ confirm_shown：表示されたら1回だけ送る（失敗は握りつぶす）
+  useEffect(() => {
+    if (shownSentRef.current) return;
+    shownSentRef.current = true;
+
+    console.log("confirm_shown effect fired", keep.id);
+    postKeepEvent(keep.id, "confirm_shown").catch(() => {});
+  }, [keep.id]);
+
   const handleYes = async () => {
+    if (yesInFlightRef.current) return;
+    yesInFlightRef.current = true;
+
+    // ✅ confirm_yes：押下ログ（失敗は握りつぶす）
+    postKeepEvent(keep.id, "confirm_yes").catch(() => {});
+
     try {
       await postPurchaseIntent(keep.id);
 
@@ -49,12 +71,24 @@ export default function ConfirmContent({
     } catch (err) {
       const msg = extractLockedMessage(err);
       alert(msg ?? "エラーが発生しました");
+    } finally {
+      yesInFlightRef.current = false;
     }
   };
 
   const handleNo = async () => {
-    await onDelete(keep.id);
-    onCancel(keep.price_yen);
+    if (noInFlightRef.current) return;
+    noInFlightRef.current = true;
+
+    // ✅ confirm_no：押下ログ（失敗は握りつぶす）
+    postKeepEvent(keep.id, "confirm_no").catch(() => {});
+
+    try {
+      await onDelete(keep.id);
+      onCancel(keep.price_yen);
+    } finally {
+      noInFlightRef.current = false;
+    }
   };
 
   return (
