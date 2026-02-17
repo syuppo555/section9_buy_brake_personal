@@ -117,3 +117,41 @@ export async function deleteKeep(keepID: string): Promise<void> {
 
   return;
 }
+
+/**
+ * Keep Event（confirmログ等）
+ * event_type: confirm_shown / confirm_yes / confirm_no
+ */
+export type KeepEventType = "confirm_shown" | "confirm_yes" | "confirm_no";
+
+export async function postKeepEvent(
+  keepID: string,
+  eventType: KeepEventType,
+  payload?: Record<string, unknown>,
+) {
+  const res = await fetch(`/api/v1/keeps/${keepID}/events`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify({
+      event_type: eventType,
+      payload: payload ?? {},
+    }),
+  });
+
+  if (!res.ok) {
+    const body = await safeJson(res);
+
+    const error = new Error(extractMessage(body)) as Error & {
+      status: number;
+      body: unknown;
+    };
+
+    error.status = res.status;
+    error.body = body;
+
+    throw error;
+  }
+
+  return safeJson(res);
+}
