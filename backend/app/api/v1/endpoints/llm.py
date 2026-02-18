@@ -23,23 +23,50 @@ def _format_yen(price_yen: Optional[int]) -> str:
     return f"¥{price_yen:,}" if isinstance(price_yen, int) else "¥?"
 
 def _level_to_tone(level: Optional[int]) -> Tone:
-    mapping: dict[int, Tone] = {
+    mapping: dict[AddictionLevel, Tone] = {
         AddictionLevel.low: "light",
         AddictionLevel.medium: "gentle",
         AddictionLevel.high: "coach",
         AddictionLevel.critical: "stop",
     }
-    return mapping.get(level, "gentle")
 
-def _build_message(tone: str, price_yen: Optional[int]) -> str:
+    if level is None:
+        return "gentle"
+    
+    try:
+        enum_level = AddictionLevel(level)
+    except ValueError:
+        # 1-4以外の数値だった
+        return "gentle"
+    
+    return mapping.get(enum_level, "gentle")
+    
+def _build_message(tone: Tone, price_yen: Optional[int]) -> str:
     price = _format_yen(price_yen)
-    templates = {
-        "light":  f"{price}の買い物です。今すぐじゃなくても大丈夫かも？",
-        "gentle": f"{price}の買い物です。本当に今必要ですか？",
-        "coach":  f"{price}の買い物です。「必要」と「欲しい」を分けて考えてみよう。",
-        "stop":   f"{price}の買い物です。いったん保留にして、落ち着いてから判断しよう。",
+
+    templates: dict[Tone, str] = {
+        "light": (
+            f"{price}のお買い物です。"
+            "いま買う理由をひとことでまとめてみよう。明日でも困らないなら、少し置いてもいいかも。"
+        ),
+        "gentle": (
+            f"{price}のお買い物です。"
+            "迷っている時点で丁寧に考えられています。"
+            "「いま買う理由」を1つだけ挙げてみよう。"
+        ),
+        "coach": (
+            f"{price}のお買い物です。"
+            "「必要」と「欲しい」を分けて確認しよう。"
+            "代わりになるものや、待てる理由はある？"
+        ),
+        "stop": (
+            f"{price}のお買い物です。"
+            "勢いで決めやすいタイミングかも。"
+            "深呼吸して、「今日買う必然性」だけ確認してみよう。"
+        ),
     }
-    return templates.get(tone, f"{price}の買い物です。本当に今必要ですか？")
+
+    return templates.get(tone, templates["gentle"])
 
 # ==============================
 # confirm
