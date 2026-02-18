@@ -8,6 +8,17 @@ type ApiErrorBody = {
 };
 
 /**
+ * Keepイベントの型（リファクタ用）
+ */
+export type KeepEventType =
+  | "confirm_shown"
+  | "confirm_yes"
+  | "confirm_no"
+  | "purchase_intent"
+  | "redirected"
+  | "deleted";
+
+/**
  * 共通：安全にJSONを読む
  * 204 No Content の場合は null を返す
  */
@@ -120,9 +131,9 @@ export async function deleteKeep(keepID: string): Promise<void> {
 
 /**
  * Keep Event（confirmログ等）
- * event_type: confirm_shown / confirm_yes / confirm_no
+ * event_type は KeepEventType を参照
  */
-export type KeepEventType = "confirm_shown" | "confirm_yes" | "confirm_no";
+// NOTE: deleted は DELETE API 側で backend が自動記録するため、フロントからは送らない
 
 export async function postKeepEvent(
   keepID: string,
