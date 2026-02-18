@@ -48,14 +48,40 @@ export default function LoginPage() {
 
   return (
     <AppFrame>
-      {/* 以下UIはそのまま */}
       <div className="h-full w-full flex items-center justify-center p-6">
         <div className="w-full max-w-[360px]">
           <div className="rounded-[28px] border border-purple-200 bg-white/80 shadow-xl px-8 py-10">
             {/* アイコン + タイトル */}
             <div className="flex flex-col items-center">
               <div className="h-28 w-28 rounded-full bg-purple-100 flex items-center justify-center shadow-md">
-                {/* ...SVG省略（そのまま） */}
+                {/* ✅ mainブランチと同じSVGを復元 */}
+                <svg
+                  width="52"
+                  height="52"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  className="text-purple-600"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M7 9V7a5 5 0 0 1 10 0v2"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                  />
+                  <path
+                    d="M6 9h12l-1 11H7L6 9Z"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M9 13a3 3 0 0 0 6 0"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                  />
+                </svg>
               </div>
 
               <h1 className="mt-8 text-4xl font-medium tracking-wide text-purple-700">Buy Brake</h1>
