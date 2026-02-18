@@ -10,6 +10,11 @@ type SearchParams = {
   providers: Provider[]; // 将来 amazon/yahoo が増えてもここはそのまま
 };
 
+// ✅ 追加：認証オプション（AuthProvider の getIdToken を渡す）
+type AuthOption = {
+  getIdToken?: (forceRefresh?: boolean) => Promise<string>;
+};
+
 // ブラウザ用（ユーザーの画面から叩く）: http://localhost:8000
 const PUBLIC_API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
 
@@ -32,7 +37,25 @@ function getBaseUrl(): string {
   return PUBLIC_API_BASE_URL;
 }
 
-export async function searchProducts(params: SearchParams): Promise<ProductSearchResponse> {
+// ✅ 追加：必要なら Authorization を付ける（getIdToken があるときだけ）
+async function buildHeaders(auth?: AuthOption): Promise<Record<string, string>> {
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+  };
+
+  // getIdToken が渡されている場合だけ Bearer を付ける
+  if (auth?.getIdToken) {
+    const token = await auth.getIdToken(false);
+    headers.Authorization = `Bearer ${token}`;
+  }
+
+  return headers;
+}
+
+export async function searchProducts(
+  params: SearchParams,
+  auth?: AuthOption, // ✅ 追加（任意）
+): Promise<ProductSearchResponse> {
   const url = new URL("/api/v1/products/search", getBaseUrl());
 
   // クエリをくっつける（バックエンド仕様どおり）
@@ -43,7 +66,7 @@ export async function searchProducts(params: SearchParams): Promise<ProductSearc
 
   const res = await fetch(url.toString(), {
     method: "GET",
-    headers: { "Content-Type": "application/json" },
+    headers: await buildHeaders(auth), // ✅ ここだけ追加
   });
 
   if (!res.ok) {
@@ -54,7 +77,10 @@ export async function searchProducts(params: SearchParams): Promise<ProductSearc
   return (await res.json()) as ProductSearchResponse;
 }
 
-export async function getProductDetail(externalProductId: string): Promise<ProductDetail> {
+export async function getProductDetail(
+  externalProductId: string,
+  auth?: AuthOption, // ✅ 追加（任意）
+): Promise<ProductDetail> {
   // ✅ external_product_id はURLで渡す時点で既に %3A のようにエンコード済みで来ることがある
   // ✅ そのまま encodeURIComponent すると %253A になり「二重エンコード」で別ID扱いになる
   // → いったん decode してから、1回だけ encode する
@@ -65,7 +91,7 @@ export async function getProductDetail(externalProductId: string): Promise<Produ
 
   const res = await fetch(url.toString(), {
     method: "GET",
-    headers: { "Content-Type": "application/json" },
+    headers: await buildHeaders(auth), // ✅ ここだけ追加
   });
 
   if (!res.ok) {
@@ -75,12 +101,3 @@ export async function getProductDetail(externalProductId: string): Promise<Produ
 
   return (await res.json()) as ProductDetail;
 }
-
-/*
-  🔽 認証が通ったらどうする？
-  - もし商品詳細APIを認証必須にするなら、ここで Authorization ヘッダーを追加する
-    例：
-    const token = await getIdToken(); // Firebaseなど
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }
-  - MVP中は表示系(GET)は認証なしのままが最短
-*/
