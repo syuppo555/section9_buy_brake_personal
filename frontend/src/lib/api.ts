@@ -7,6 +7,11 @@ type ApiOptions = {
   headers?: Record<string, string>;
   // 例: next: { revalidate: 0 } などを使いたい場合に備えて拡張枠
   fetchOptions?: Omit<RequestInit, "method" | "headers" | "body">;
+
+  // ✅ 追加：認証が必要なAPIで使う（AuthProvider の getIdToken を渡す）
+  auth?: {
+    getIdToken: (forceRefresh?: boolean) => Promise<string>;
+  };
 };
 
 export class ApiError extends Error {
@@ -32,21 +37,40 @@ async function request<T>(
   method: HttpMethod,
   path: string,
   body?: unknown,
-  options?: ApiOptions
+  options?: ApiOptions,
 ): Promise<T> {
   const url = buildUrl(path);
 
-  const headers: Record<string, string> = {
+  const baseHeaders: Record<string, string> = {
     "Content-Type": "application/json",
     ...(options?.headers ?? {}),
   };
 
-  const res = await fetch(url, {
-    method,
-    headers,
-    body: body == null ? undefined : JSON.stringify(body),
-    ...options?.fetchOptions,
-  });
+  // ✅ 同じ条件で2回使うので関数化
+  const doFetch = async (headers: Record<string, string>) => {
+    return fetch(url, {
+      method,
+      headers,
+      body: body == null ? undefined : JSON.stringify(body),
+      ...options?.fetchOptions,
+    });
+  };
+
+  // --- 1回目：通常トークン（authがある時だけ付ける） ---
+  let headers1 = { ...baseHeaders };
+  if (options?.auth?.getIdToken) {
+    const token1 = await options.auth.getIdToken(false);
+    headers1.Authorization = `Bearer ${token1}`;
+  }
+
+  let res = await doFetch(headers1);
+
+  // --- 401なら：トークン強制更新して「1回だけ」再送 ---
+  if (res.status === 401 && options?.auth?.getIdToken) {
+    const token2 = await options.auth.getIdToken(true);
+    const headers2 = { ...baseHeaders, Authorization: `Bearer ${token2}` };
+    res = await doFetch(headers2);
+  }
 
   // 204 No Content 対応
   if (res.status === 204) {
