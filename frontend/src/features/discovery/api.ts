@@ -10,7 +10,7 @@ type SearchParams = {
   providers: Provider[]; // 将来 amazon/yahoo が増えてもここはそのまま
 };
 
-// ✅ 追加：認証オプション（AuthProvider の getIdToken を渡す）
+// ✅ 認証オプション（AuthProvider の getIdToken を渡す）
 type AuthOption = {
   getIdToken?: (forceRefresh?: boolean) => Promise<string>;
 };
@@ -37,16 +37,20 @@ function getBaseUrl(): string {
   return PUBLIC_API_BASE_URL;
 }
 
-// ✅ 追加：必要なら Authorization を付ける（getIdToken があるときだけ）
+// ✅ 必要なら Authorization を付ける（getIdToken があるときだけ）
 async function buildHeaders(auth?: AuthOption): Promise<Record<string, string>> {
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
   };
 
-  // getIdToken が渡されている場合だけ Bearer を付ける
   if (auth?.getIdToken) {
-    const token = await auth.getIdToken(false);
-    headers.Authorization = `Bearer ${token}`;
+    try {
+      // ✅ 未ログインなどで失敗しても落とさない
+      const token = await auth.getIdToken(false);
+      headers.Authorization = `Bearer ${token}`;
+    } catch {
+      // トークン取得失敗時は Authorization を付けないで続行
+    }
   }
 
   return headers;
@@ -54,7 +58,7 @@ async function buildHeaders(auth?: AuthOption): Promise<Record<string, string>> 
 
 export async function searchProducts(
   params: SearchParams,
-  auth?: AuthOption, // ✅ 追加（任意）
+  auth?: AuthOption,
 ): Promise<ProductSearchResponse> {
   const url = new URL("/api/v1/products/search", getBaseUrl());
 
@@ -62,11 +66,11 @@ export async function searchProducts(
   url.searchParams.set("q", params.q);
   url.searchParams.set("page", String(params.page));
   url.searchParams.set("pageSize", String(params.pageSize));
-  url.searchParams.set("providers", params.providers.join(",")); // "rakuten,amazon" みたいにする
+  url.searchParams.set("providers", params.providers.join(","));
 
   const res = await fetch(url.toString(), {
     method: "GET",
-    headers: await buildHeaders(auth), // ✅ ここだけ追加
+    headers: await buildHeaders(auth),
   });
 
   if (!res.ok) {
@@ -79,11 +83,9 @@ export async function searchProducts(
 
 export async function getProductDetail(
   externalProductId: string,
-  auth?: AuthOption, // ✅ 追加（任意）
+  auth?: AuthOption,
 ): Promise<ProductDetail> {
-  // ✅ external_product_id はURLで渡す時点で既に %3A のようにエンコード済みで来ることがある
-  // ✅ そのまま encodeURIComponent すると %253A になり「二重エンコード」で別ID扱いになる
-  // → いったん decode してから、1回だけ encode する
+  // external_product_id の二重エンコード防止
   const normalized = decodeURIComponent(externalProductId);
   const encoded = encodeURIComponent(normalized);
 
@@ -91,7 +93,7 @@ export async function getProductDetail(
 
   const res = await fetch(url.toString(), {
     method: "GET",
-    headers: await buildHeaders(auth), // ✅ ここだけ追加
+    headers: await buildHeaders(auth),
   });
 
   if (!res.ok) {
