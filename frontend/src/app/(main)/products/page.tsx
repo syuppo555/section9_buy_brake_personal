@@ -25,6 +25,9 @@ import type { ProductSummary } from "@/features/discovery/types";
 
 import { LogOut, Search as SearchIcon } from "lucide-react";
 
+// ✅ 追加：AuthProvider から getIdToken を使う
+import { useAuth } from "@/auth/useAuth";
+
 type Provider = "rakuten" | "amazon" | "yahoo";
 
 export default function ProductsPage() {
@@ -40,6 +43,9 @@ export default function ProductsPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const totalPages = useMemo(() => Math.max(1, Math.ceil(total / pageSize)), [total, pageSize]);
+
+  // ✅ 追加：ログイン済ユーザーのトークン取得関数
+  const { getIdToken } = useAuth();
 
   const doSearch = useCallback(
     async (nextPage: number) => {
@@ -63,12 +69,17 @@ export default function ProductsPage() {
       setErrorMsg(null);
 
       try {
-        const res = await searchProducts({
-          q: keyword.trim(),
-          page: nextPage,
-          pageSize,
-          providers: ["rakuten"],
-        });
+        // ✅ ここが変更点：
+        // getIdToken を searchProducts に渡して Authorization を付ける
+        const res = await searchProducts(
+          {
+            q: keyword.trim(),
+            page: nextPage,
+            pageSize,
+            providers: ["rakuten"],
+          },
+          { getIdToken }, // ← 追加
+        );
 
         setItems(res.items);
         setTotal(res.total);
@@ -82,7 +93,8 @@ export default function ProductsPage() {
         setLoading(false);
       }
     },
-    [keyword, provider, pageSize],
+    // ✅ getIdToken を依存配列に追加
+    [keyword, provider, pageSize, getIdToken],
   );
 
   return (

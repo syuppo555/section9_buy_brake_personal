@@ -1,5 +1,13 @@
 // frontend/src/features/onboarding/assessment/api.ts 🍇
 // /api/v1/assessments 呼び出し（Authorization 必須）
+//
+// ✅ 変更点
+// - fetch直書きをやめて、共通API（src/lib/api.ts）経由にする
+// - idToken文字列を受け取らず、AuthProviderの getIdToken を受け取る
+// - 401のときは lib/api.ts 側で「トークン更新→1回だけ再送」できるようにする
+
+import { apiPost } from "@/lib/api";
+
 // バックエンド schema:
 // - answers: List[int]（0/1が20個）
 // - checklist_version: "v1"
@@ -18,22 +26,12 @@ export type AssessmentResultOut = {
 };
 
 export async function postAssessment(
-  idToken: string,
   body: AssessmentSubmitIn,
+  // ✅ AuthProvider の getIdToken をそのまま渡す（forceRefresh=true も使える形）
+  getIdToken: (forceRefresh?: boolean) => Promise<string>,
 ): Promise<AssessmentResultOut> {
-  const res = await fetch("/api/v1/assessments", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      // backend/app/api/v1/endpoints/assessments.py が Depends(get_current_user) を使うため必須
-      Authorization: `Bearer ${idToken}`,
-    },
-    body: JSON.stringify(body),
+  return apiPost<AssessmentResultOut>("/api/v1/assessments", body, {
+    // ✅ Authorization付与と401リトライは lib/api.ts 側に任せる
+    auth: { getIdToken },
   });
-
-  if (!res.ok) {
-    throw new Error(`assessments post failed: ${res.status}`);
-  }
-
-  return (await res.json()) as AssessmentResultOut;
 }

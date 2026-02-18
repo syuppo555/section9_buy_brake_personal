@@ -20,6 +20,7 @@ import {
 import { postAssessment, AssessmentResultOut } from "@/features/onboarding/assessment/api";
 
 function toErrorMessage(err: unknown, fallback: string) {
+  // ✅ 画面に出すエラー文字列を安全に作る
   if (err instanceof Error) return err.message;
   if (typeof err === "object" && err !== null && "message" in err) {
     const m = (err as { message?: unknown }).message;
@@ -63,7 +64,7 @@ export default function SignupPage() {
   const allAnswered = ASSESSMENT_QUESTIONS.every((q) => answers[q.id] !== null);
 
   const scrollToAssessment = () => {
-    // 画面が切り替わったあとに動かす
+    // ✅ 画面が切り替わったあとに動かす
     setTimeout(() => {
       assessmentRef.current?.scrollIntoView({
         behavior: "smooth",
@@ -83,10 +84,10 @@ export default function SignupPage() {
 
     setLoading(true);
     try {
-      // Firebase 新規登録（成功するとログイン状態になる）
+      // ✅ Firebase 新規登録（成功するとログイン状態になる）
       await signUpWithEmail(email.trim(), password);
 
-      // 同じ画面で依存症チェックへ
+      // ✅ 同じ画面で依存症チェックへ
       setStep("assessment");
       scrollToAssessment();
     } catch (e: unknown) {
@@ -111,10 +112,7 @@ export default function SignupPage() {
 
     setLoading(true);
     try {
-      // /assessments は認証必須なので token が必要
-      const token = await getIdToken();
-
-      // バックが欲しい形：0/1 の配列（質問の順番通り、20個）
+      // ✅ バックが欲しい形：0/1 の配列（質問の順番通り、20個）
       const answersArray: number[] = ASSESSMENT_QUESTIONS.map((q) => {
         const v = answers[q.id];
         return v ? 1 : 0; // YES=1 / NO=0
@@ -125,7 +123,11 @@ export default function SignupPage() {
         checklist_version: CHECKLIST_VERSION, // "v1"
       };
 
-      const r = await postAssessment(token, payload);
+      // ✅ 変更点：
+      // token をここで作らない。
+      // postAssessment に getIdToken を渡して、共通API側で Bearer付与＆401時1回リトライする。
+      const r = await postAssessment(payload, getIdToken);
+
       setResult(r);
       setStep("done");
     } catch (e: unknown) {
