@@ -1,10 +1,5 @@
 // frontend/src/lib/api.ts
 import { env } from "@/lib/env";
-import { getAuth } from "firebase/auth";
-import { app } from "@/lib/firebase/client"; // Firebase初期化ファイルを読み込み
-
-// Firebase Auth インスタンスを取得
-const auth = getAuth(app);
 
 type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
@@ -20,9 +15,9 @@ type ApiOptions = {
 
 export class ApiError extends Error {
   status: number;
-  data: any;
+  data: unknown;
 
-  constructor(message: string, status: number, data: any) {
+  constructor(message: string, status: number, data: unknown) {
     super(message);
     this.name = "ApiError";
     this.status = status;
@@ -59,12 +54,10 @@ async function request<T>(
   };
 
   // --- 1回目：通常トークンの取得 ---
-  let headers1 = { ...baseHeaders };
+  const headers1 = { ...baseHeaders };
 
-  // 1. 引数に auth があればそれを使う、なければ Firebase SDK から直接取得する
-  const user = auth.currentUser;
-  const getIdTokenFunc =
-    options?.auth?.getIdToken || (user ? (force?: boolean) => user.getIdToken(force) : null);
+  // AuthProvider から渡された getIdToken を使用（Firebase直接参照しない）
+  const getIdTokenFunc = options?.auth?.getIdToken ?? null;
 
   if (getIdTokenFunc) {
     try {
