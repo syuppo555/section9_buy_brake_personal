@@ -1,50 +1,55 @@
 "use client";
-import { ApiError, apiGet } from "@/lib/api";
-import { auth } from "@/lib/firebase/client";
+
+import Image from "next/image";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
-type Me = { id: number; username: string };
+import AppFrame from "@/components/ui/AppFrame";
 
-export default function Home() {
-  const [me, setMe] = useState<Me | null>(null);
-  const [error, setError] = useState<string | null>(null);
+export default function SplashPage() {
+  const router = useRouter();
+  const [fadeOut, setFadeOut] = useState(false);
 
   useEffect(() => {
-    const user = auth.currentUser;
-    if (!user) return;
-    (async () => {
-      try {
-        const data = await apiGet<Me>("/api/v1/users/me");
+    const fadeTimer = setTimeout(() => {
+      setFadeOut(true);
+    }, 2200);
 
-        setMe(data);
-        setError(null);
-      } catch (e) {
-        if (e instanceof ApiError) {
-          setError(`Fetch failed: ${e.status}`);
-          console.error("API Error:", e.status, e.data);
-        } else {
-          setError("Network error");
-          console.error(e);
-        }
-        setMe(null);
-      }
-    })();
-  }, []);
+    const redirectTimer = setTimeout(() => {
+      router.replace("/login");
+    }, 2600);
+
+    return () => {
+      clearTimeout(fadeTimer);
+      clearTimeout(redirectTimer);
+    };
+  }, [router]);
 
   return (
-    <main className="p-24">
-      <h1 className="text-2xl font-bold mb-4">My Profile</h1>
-
-      {error && <p className="text-red-600">{error}</p>}
-
-      {!me ? (
-        <p>Loading...</p>
-      ) : (
-        <div className="border p-4 rounded">
-          <p>ID: {me.id}</p>
-          <p>Name: {me.username}</p>
+    <AppFrame>
+      <div
+        className={`flex flex-col items-center justify-center h-full transition-opacity duration-700 ${
+          fadeOut ? "opacity-0" : "opacity-100"
+        }`}
+      >
+        {/* ロゴ（大きめ） */}
+        <div className="relative w-[200px] h-[200px] mb-8">
+          <Image
+            src="/logo.png"
+            alt="Buy Brake Logo"
+            fill
+            sizes="200px"
+            className="object-contain"
+            priority
+          />
         </div>
-      )}
-    </main>
+
+        {/* タイトル */}
+        <h1 className="text-3xl font-bold text-purple-600 mb-2">Buy Brake</h1>
+
+        {/* コピー */}
+        <p className="text-sm text-purple-500 tracking-wide">買う前に、少しだけ止まろう。</p>
+      </div>
+    </AppFrame>
   );
 }

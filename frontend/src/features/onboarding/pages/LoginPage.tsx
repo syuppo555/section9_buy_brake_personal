@@ -117,7 +117,7 @@ export default function LoginPage() {
                   {loading ? "ログイン中..." : "ログイン"}
                 </PrimaryButton>
 
-                <OutlineButton onClick={() => console.log("go signup")} disabled={loading}>
+                <OutlineButton onClick={() => router.push("/signup")} disabled={loading}>
                   新規登録
                 </OutlineButton>
               </div>
