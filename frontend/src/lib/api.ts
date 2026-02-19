@@ -90,10 +90,10 @@ async function request<T>(
   // --- 1回目リクエスト ---
   let res = await doFetch(await getHeadersWithToken(false));
 
-  // --- 401なら1回だけ強制リトライ ---
-  if (res.status === 401 && options?.auth?.getIdToken) {
-    res = await doFetch(await getHeadersWithToken(true));
-  }
+  // --- 401なら常にリトライ ---
+　if (res.status === 401) {
+  　res = await doFetch(await getHeadersWithToken(true));
+　}
 
   // --- 204 No Content ---
   if (res.status === 204) {
