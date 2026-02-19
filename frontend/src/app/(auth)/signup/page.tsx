@@ -13,6 +13,7 @@ import OutlineButton from "@/components/ui/OutlineButton";
 import SelectInput from "@/components/ui/SelectInput";
 
 import { useAuth } from "@/auth/useAuth";
+import { patchMe } from "@/features/onboarding/api/users";
 
 import {
   ASSESSMENT_QUESTIONS,
@@ -304,7 +305,34 @@ export default function SignupPage() {
                       {formatKeepDurationForDisplay(Number(selectedKeepDurationHours))}
                     </div>
 
-                    <PrimaryButton onClick={() => router.replace("/onboarding")}>
+                    <PrimaryButton
+                      onClick={async () => {
+                        if (!selectedKeepDurationHours) return;
+
+                        try {
+                          setLoading(true);
+                          setError(null);
+
+                          // ✅ FirebaseのIDトークン取得
+                          const idToken = await getIdToken();
+
+                          // ✅ string → number に変換
+                          const keepHours = Number(selectedKeepDurationHours);
+
+                          // ✅ DB保存
+                          await patchMe(idToken, {
+                            keep_duration_hours: keepHours,
+                          });
+
+                          // ✅ 保存成功 → 商品検索画面へ
+                          router.replace("/products");
+                        } catch (e) {
+                          setError("キープ時間の保存に失敗しました");
+                        } finally {
+                          setLoading(false);
+                        }
+                      }}
+                    >
                       次へ
                     </PrimaryButton>
                   </div>
