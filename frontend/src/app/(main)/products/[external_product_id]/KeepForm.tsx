@@ -20,17 +20,6 @@ type KeepFormProps = {
   shop_name?: string | null;
 };
 
-// function getPublicBaseUrl(): string {
-//   // ✅ ブラウザ（Client）から叩くベースURL
-//   // 例: http://localhost:8000
-//   const base = process.env.NEXT_PUBLIC_API_BASE_URL;
-//   if (!base) {
-//     // ✅ ここが未設定だと、押した瞬間にどこへ送ればいいか分からず失敗する
-//     throw new Error("NEXT_PUBLIC_API_BASE_URL が未設定です（例: http://localhost:8000）");
-//   }
-//   return base;
-// }
-
 export default function KeepForm(props: KeepFormProps) {
   const router = useRouter();
   const [reason, setReason] = useState("");
