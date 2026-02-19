@@ -1,5 +1,7 @@
 // frontend/src/features/outcome/api/getStatsHistory.ts
 
+import { apiGet } from "@/lib/api";
+
 /**
  * History API のレスポンス型
  * backend の StatsHistoryResponse と対応させる
@@ -36,11 +38,5 @@ export const getStatsHistory = async (
   period: "weekly" | "monthly" = "weekly",
   limit: number = 10,
 ): Promise<StatsHistoryResponse> => {
-  const res = await fetch(`/api/v1/stats/history?period=${period}&limit=${limit}`);
-
-  if (!res.ok) {
-    throw new Error("failed to fetch stats history");
-  }
-
-  return res.json();
+  return apiGet<StatsHistoryResponse>(`/api/v1/stats/history?period=${period}&limit=${limit}`);
 };

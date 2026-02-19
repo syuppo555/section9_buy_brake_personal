@@ -1,4 +1,6 @@
 "use client";
+import { ApiError, apiGet } from "@/lib/api";
+import { auth } from "@/lib/firebase/client";
 import { useEffect, useState } from "react";
 
 type Me = { id: number; username: string };
@@ -8,23 +10,22 @@ export default function Home() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    const user = auth.currentUser;
+    if (!user) return;
     (async () => {
       try {
-        const res = await fetch("/api/v1/users/me");
+        const data = await apiGet<Me>("/api/v1/users/me");
 
-        if (!res.ok) {
-          setError(`Fetch failed: ${res.status}`);
-          console.error("Fetch failed:", res.status, await res.text());
-          setMe(null);
-          return;
-        }
-
-        const data = await res.json();
         setMe(data);
         setError(null);
       } catch (e) {
-        setError("Network error");
-        console.error(e);
+        if (e instanceof ApiError) {
+          setError(`Fetch failed: ${e.status}`);
+          console.error("API Error:", e.status, e.data);
+        } else {
+          setError("Network error");
+          console.error(e);
+        }
         setMe(null);
       }
     })();

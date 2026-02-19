@@ -1,4 +1,5 @@
 //frontend/src/features/keep/hooks/useKeeps.ts
+import { apiDelete, apiGet } from "@/lib/api";
 import { useEffect, useState } from "react";
 
 export type Keep = {
@@ -30,18 +31,7 @@ export function useKeeps() {
   useEffect(() => {
     const fetchKeeps = async () => {
       try {
-        const res = await fetch("/api/v1/keeps", {
-          headers: {
-            // 仮：Firebase Auth 実装後に差し替え
-            Authorization: "Bearer dummy-token",
-          },
-        });
-
-        if (!res.ok) {
-          throw new Error("failed to fetch keeps");
-        }
-
-        const data: Keep[] = await res.json();
+        const data = await apiGet<Keep[]>("/api/v1/keeps");
         setKeeps(data);
       } catch (error) {
         console.error("useKeeps error:", error);
@@ -59,23 +49,10 @@ export function useKeeps() {
   // ==============================
   const deleteKeep = async (id: string) => {
     try {
-      const res = await fetch(`/api/v1/keeps/${id}`, {
-        method: "DELETE",
-        headers: {
-          // 仮：Firebase Auth 実装後に差し替え
-          Authorization: "Bearer dummy-token",
-        },
-      });
-
-      if (!res.ok) {
-        throw new Error("failed to delete keep");
-      }
-
-      // ✅ 成功したら一覧から除外
+      await apiDelete(`/api/v1/keeps/${id}`);
       setKeeps((prev) => prev.filter((keep) => keep.id !== id));
     } catch (error) {
       console.error("deleteKeep error:", error);
-      // MVPなので alert でも OK
       alert("削除に失敗しました");
     }
   };
