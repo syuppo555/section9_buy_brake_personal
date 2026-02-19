@@ -10,6 +10,7 @@ import Card from "@/components/ui/Card";
 import TextInput from "@/components/ui/TextInput";
 import PrimaryButton from "@/components/ui/PrimaryButton";
 import OutlineButton from "@/components/ui/OutlineButton";
+import SelectInput from "@/components/ui/SelectInput";
 
 import { useAuth } from "@/auth/useAuth";
 
@@ -29,6 +30,38 @@ function toErrorMessage(err: unknown, fallback: string) {
   return fallback;
 }
 
+/**
+ * ✅ バックが返す level（low/medium/high/critical）を日本語に変換する
+ * ※ 想定外が来ても画面が壊れないように、そのまま表示する
+ */
+function levelToJapanese(level: string): string {
+  switch (level) {
+    case "low":
+      return "軽度";
+    case "medium":
+      return "低度";
+    case "high":
+      return "中度";
+    case "critical":
+      return "高度";
+    default:
+      return level;
+  }
+}
+
+/**
+ * ✅ キープ時間の表示
+ * - 24時間だけ「時間」で表示
+ * - それ以外は「日数」で表示
+ * ※ もし 24 で割れない値が来ても壊さない
+ */
+function formatKeepDurationForDisplay(hours: number): string {
+  if (hours === 24) return "24時間";
+  if (hours % 24 !== 0) return `${hours}時間`;
+  const days = Math.floor(hours / 24);
+  return `${days}日間`;
+}
+
 type AnswersMap = Record<string, boolean | null>;
 
 export default function SignupPage() {
@@ -36,18 +69,21 @@ export default function SignupPage() {
   const { signUpWithEmail, getIdToken } = useAuth();
 
   // 入力
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [email, setEmail] = useState<string>("");
+  const [password, setPassword] = useState<string>("");
 
   // 表示状態
   const [step, setStep] = useState<"signup" | "assessment" | "done">("signup");
 
   // 送信状態
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
   // 結果
   const [result, setResult] = useState<AssessmentResultOut | null>(null);
+
+  // ✅ 追加：ユーザーが選んだキープ時間（SelectInput は string を扱う）
+  const [selectedKeepDurationHours, setSelectedKeepDurationHours] = useState<string>("");
 
   // 質問回答（YES/NO）
   const initialAnswers = useMemo<AnswersMap>(() => {
@@ -118,7 +154,7 @@ export default function SignupPage() {
         return v ? 1 : 0; // YES=1 / NO=0
       });
 
-      const payload = {
+      const payload: { answers: number[]; checklist_version: string } = {
         answers: answersArray,
         checklist_version: CHECKLIST_VERSION, // "v1"
       };
@@ -129,6 +165,12 @@ export default function SignupPage() {
       const r = await postAssessment(payload, getIdToken);
 
       setResult(r);
+
+      // ✅ 追加：プルダウン初期値は「現在の保留時間」を採用
+      // なければ「推奨時間」を採用して画面が壊れないようにする
+      const initialHours: number = r.keep_duration_hours ?? r.recommended_keep_duration_hours;
+      setSelectedKeepDurationHours(String(initialHours));
+
       setStep("done");
     } catch (e: unknown) {
       setError(toErrorMessage(e, "依存症チェックの送信に失敗しました"));
@@ -231,17 +273,35 @@ export default function SignupPage() {
 
                 {/* Step3: 結果表示 */}
                 {result && (
-                  <div className="rounded-md border p-3 text-sm space-y-1">
-                    <div>スコア：{result.score}</div>
-                    <div>レベル：{result.level}</div>
-                    <div>
-                      おすすめ保留時間：
-                      {result.recommended_keep_duration_hours}時間
+                  <div className="rounded-md border p-3 text-sm space-y-3">
+                    {/* ✅ ① コメント表示（文章でわかりやすく） */}
+                    <div className="space-y-1">
+                      <div>あなたの依存症度は「{levelToJapanese(result.level)}」です。</div>
+                      <div>
+                        推奨キープ時間は「
+                        {formatKeepDurationForDisplay(result.recommended_keep_duration_hours)}
+                        」です。
+                      </div>
                     </div>
-                    <div>現在の保留時間：{result.keep_duration_hours}時間</div>
-                    <div>
-                      選べる保留時間：
-                      {result.selectable_keep_durations_hours.join(", ")}時間
+
+                    {/* ✅ ② プルダウン（共通UIの SelectInput を使う） */}
+                    <SelectInput
+                      label="キープ時間（自分で選べます）"
+                      value={selectedKeepDurationHours}
+                      options={result.selectable_keep_durations_hours.map((h) => ({
+                        value: String(h),
+                        label: formatKeepDurationForDisplay(h),
+                      }))}
+                      onChange={(e) => {
+                        // ✅ SelectInput の設計通り、画面側 state を更新する
+                        setSelectedKeepDurationHours(e.target.value);
+                      }}
+                    />
+
+                    {/* ✅ 表示確認用（不要なら消してOK：機能には影響しない） */}
+                    <div className="text-xs text-gray-500">
+                      現在のキープ時間：
+                      {formatKeepDurationForDisplay(Number(selectedKeepDurationHours))}
                     </div>
 
                     <PrimaryButton onClick={() => router.replace("/onboarding")}>
