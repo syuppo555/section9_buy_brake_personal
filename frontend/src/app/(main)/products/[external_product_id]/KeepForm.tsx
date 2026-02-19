@@ -3,10 +3,12 @@
 // frontend/src/app/(main)/products/[external_product_id]/KeepForm.tsx
 // 商品詳細ページに置く「理由入力 + Keep登録」フォーム（Client Component）
 
-import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useMemo, useState } from "react";
 // ✅ 既存フロントのKeep一覧取得（すでにある前提）
 import { useKeeps } from "@/features/keep/hooks/useKeeps";
+// ✅ fetchをやめて apiPost + ApiError を使う
+import { ApiError, apiPost } from "@/lib/api";
 
 type KeepFormProps = {
   source: string;
@@ -17,17 +19,6 @@ type KeepFormProps = {
   image_url?: string | null;
   shop_name?: string | null;
 };
-
-function getPublicBaseUrl(): string {
-  // ✅ ブラウザ（Client）から叩くベースURL
-  // 例: http://localhost:8000
-  const base = process.env.NEXT_PUBLIC_API_BASE_URL;
-  if (!base) {
-    // ✅ ここが未設定だと、押した瞬間にどこへ送ればいいか分からず失敗する
-    throw new Error("NEXT_PUBLIC_API_BASE_URL が未設定です（例: http://localhost:8000）");
-  }
-  return base;
-}
 
 export default function KeepForm(props: KeepFormProps) {
   const router = useRouter();
@@ -75,46 +66,40 @@ export default function KeepForm(props: KeepFormProps) {
     setMessage(null);
 
     try {
-      const url = new URL("/api/v1/keeps", getPublicBaseUrl());
-
-      const res = await fetch(url.toString(), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        // ✅ backend必須フィールドをsnake_caseで送る
-        body: JSON.stringify({
-          source: props.source,
-          external_product_id: props.external_product_id,
-          product_name: props.product_name,
-          price_yen: Number(props.price_yen), // ✅ numberに揃える
-          product_url: props.product_url,
-          image_url: props.image_url ?? null,
-          shop_name: props.shop_name ?? null,
-          reason: reason.trim(), // ✅ 余計な空白を落とす
-          keep_duration_hours: 24,
-        }),
+      // ✅ fetch → apiPost に統一（Bearer自動付与・401再送は lib/api.ts に委譲）
+      await apiPost("/api/v1/keeps", {
+        source: props.source,
+        external_product_id: props.external_product_id,
+        product_name: props.product_name,
+        price_yen: Number(props.price_yen), // ✅ numberに揃える
+        product_url: props.product_url,
+        image_url: props.image_url ?? null,
+        shop_name: props.shop_name ?? null,
+        reason: reason.trim(), // ✅ 余計な空白を落とす
+        keep_duration_hours: 24,
       });
 
-      if (res.status === 201) {
-        setMessage("保存しました");
+      setMessage("保存しました");
 
-        // ✅ 成功後：キープ商品画面へ遷移
-        router.push("/keeps");
-        return;
+      // ✅ 成功後：キープ商品画面へ遷移
+      router.push("/keeps");
+    } catch (e) {
+      // ✅ ApiError で status を安全に扱う（catchの e は unknown なので instanceof で絞る）
+      if (e instanceof ApiError) {
+        if (e.status === 409) {
+          setMessage("すでにKeep中です");
+          return;
+        }
+        if (e.status === 422) {
+          setMessage("入力内容を確認してください");
+          return;
+        }
+
+        // ✅ 任意：他のステータスも表示したい場合
+        // setMessage(`エラーが発生しました（${e.status}）`);
+        // return;
       }
 
-      if (res.status === 409) {
-        setMessage("すでにKeep中です");
-        return;
-      }
-
-      if (res.status === 422) {
-        setMessage("入力内容を確認してください");
-        return;
-      }
-
-      const text = await res.text().catch(() => "");
-      setMessage(`エラーが発生しました（${res.status}）${text ? `: ${text}` : ""}`);
-    } catch {
       setMessage("通信エラーが発生しました");
     } finally {
       setIsSubmitting(false);

@@ -1,4 +1,6 @@
 // frontend/src/features/outcome/api/getStatsSummary.ts
+import { apiGet } from "@/lib/api";
+
 export type StatsSummary = {
   deleted_count: number;
   deleted_amount_yen: number;
@@ -7,11 +9,5 @@ export type StatsSummary = {
 };
 
 export const getStatsSummary = async (): Promise<StatsSummary> => {
-  const res = await fetch("/api/v1/stats/summary");
-
-  if (!res.ok) {
-    throw new Error("failed to fetch stats summary");
-  }
-
-  return res.json();
+  return apiGet<StatsSummary>("/api/v1/stats/summary");
 };

@@ -1,5 +1,6 @@
 // frontend/src/lib/api.ts
 import { env } from "@/lib/env";
+import { auth } from "@/lib/firebase/client";
 
 type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
@@ -53,57 +54,94 @@ async function request<T>(
     });
   };
 
-  // --- 1回目：通常トークンの取得 ---
-  const headers1 = { ...baseHeaders };
+  /**
+   * 🔥 改善ポイント
+   * トークン付与ロジックを関数化（DRY）
+   */
+  const getHeadersWithToken = async (force: boolean) => {
+    const headers = { ...baseHeaders };
 
-  // AuthProvider から渡された getIdToken を使用（Firebase直接参照しない）
-  const getIdTokenFunc = options?.auth?.getIdToken ?? null;
+    let token: string | null = null;
 
-  if (getIdTokenFunc) {
     try {
-      const token1 = await getIdTokenFunc(false);
-      headers1.Authorization = `Bearer ${token1}`;
+      // 🔥 ① options.auth があればそれを使う（既存互換）
+      const getIdTokenFunc = options?.auth?.getIdToken ?? null;
+
+      if (getIdTokenFunc) {
+        token = await getIdTokenFunc(force);
+      } else {
+        // 🔥 ② なければ Firebase auth から自動取得
+        const user = auth.currentUser;
+        if (user) {
+          token = await user.getIdToken(force);
+        }
+      }
+
+      if (token) {
+        headers["Authorization"] = `Bearer ${token}`;
+      }
     } catch (e) {
-      console.warn("Failed to get ID token", e);
+      console.warn(`Failed to get ID token (force: ${force})`, e);
     }
-  }
 
-  let res = await doFetch(headers1);
+    return headers;
+  };
 
-  // --- 401なら：トークン強制更新して「1回だけ」再送 ---
-  if (res.status === 401 && getIdTokenFunc) {
-    try {
-      const token2 = await getIdTokenFunc(true);
-      const headers2 = { ...baseHeaders, Authorization: `Bearer ${token2}` };
-      res = await doFetch(headers2);
-    } catch (e) {
-      console.error("Token refresh failed", e);
-    }
-  }
+  // --- 1回目リクエスト ---
+  let res = await doFetch(await getHeadersWithToken(false));
 
+  // --- 401なら常にリトライ ---
+　if (res.status === 401) {
+  　res = await doFetch(await getHeadersWithToken(true));
+　}
+
+  // --- 204 No Content ---
   if (res.status === 204) {
     return undefined as T;
   }
 
+  // --- JSON安全パース ---
   const text = await res.text();
   const data = text ? safeJsonParse(text) : null;
 
+  // --- エラー時 ---
   if (!res.ok) {
-    const message =
-      (data && (data.detail || data.message)) ||
-      `API request failed: ${method} ${path} (${res.status})`;
+    const message = extractMessage(data) ?? `API request failed: ${method} ${path} (${res.status})`;
+
     throw new ApiError(message, res.status, data);
   }
 
   return data as T;
 }
 
+/**
+ * JSON安全パース
+ */
 function safeJsonParse(text: string) {
   try {
     return JSON.parse(text);
   } catch {
     return { raw: text };
   }
+}
+
+/**
+ * エラーメッセージ抽出を型安全に
+ */
+function extractMessage(data: unknown): string | undefined {
+  if (typeof data === "object" && data !== null) {
+    const obj = data as Record<string, unknown>;
+
+    if (typeof obj.detail === "string") {
+      return obj.detail;
+    }
+
+    if (typeof obj.message === "string") {
+      return obj.message;
+    }
+  }
+
+  return undefined;
 }
 
 // ラッパー関数群（これらは変更なし）
