@@ -9,15 +9,26 @@ import AppFrame from "@/components/ui/AppFrame";
 export default function SplashPage() {
   const router = useRouter();
   const [fadeOut, setFadeOut] = useState(false);
+  const FADE_START_MS = 2200;
+  const REDIRECT_MS = 2600;
 
   useEffect(() => {
+    const hasVisited = sessionStorage.getItem("visited");
+
+    if (hasVisited) {
+      router.replace("/login");
+      return;
+    }
+
+    sessionStorage.setItem("visited", "true");
+
     const fadeTimer = setTimeout(() => {
       setFadeOut(true);
-    }, 2200);
+    }, FADE_START_MS);
 
     const redirectTimer = setTimeout(() => {
       router.replace("/login");
-    }, 2600);
+    }, REDIRECT_MS);
 
     return () => {
       clearTimeout(fadeTimer);
@@ -33,12 +44,12 @@ export default function SplashPage() {
         }`}
       >
         {/* ロゴ（大きめ） */}
-        <div className="relative w-[200px] h-[200px] mb-8">
+        <div className="relative w-[260px] h-[260px] mb-8">
           <Image
             src="/logo.png"
             alt="Buy Brake Logo"
             fill
-            sizes="200px"
+            sizes="260px"
             className="object-contain"
             priority
           />
