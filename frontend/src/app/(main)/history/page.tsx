@@ -18,13 +18,15 @@
 import { useEffect, useState } from "react";
 
 import AppFrame from "@/components/ui/AppFrame";
-import PageHeader from "@/components/ui/PageHeader";
-import Card from "@/components/ui/Card";
 import BottomTab from "@/components/ui/BottomTab";
+import Card from "@/components/ui/Card";
+import PageHeader from "@/components/ui/PageHeader";
 import { formatYen } from "@/utils/format";
 
+import { AuthContext } from "@/auth/AuthProvider";
 import { getStatsHistory, StatsHistoryResponse } from "@/features/outcome/api/getStatsHistory";
 import HistoryLineChart from "@/features/outcome/history/components/HistoryLineChart";
+import { useContext } from "react";
 
 type Period = "weekly" | "monthly";
 
@@ -44,7 +46,10 @@ export default function HistoryPage() {
    * - useEffect は「状態変化に応じて通信などの副作用を行う」仕組み
    * - [period] により、週次↔月次の切替時に自動で再fetchされる
    */
+  const authCtx = useContext(AuthContext);
+
   useEffect(() => {
+    if (!authCtx?.ready) return;
     let cancelled = false;
 
     async function load() {
@@ -68,7 +73,7 @@ export default function HistoryPage() {
     return () => {
       cancelled = true;
     };
-  }, [period]);
+  }, [period, authCtx?.ready]);
 
   return (
     <AppFrame>

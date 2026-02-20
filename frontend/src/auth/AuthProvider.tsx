@@ -1,14 +1,14 @@
 // frontend/src/auth/AuthProvider.tsx
 "use client";
 
-import React, { createContext, useEffect, useMemo, useState } from "react";
 import {
   User,
-  onAuthStateChanged,
-  signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
   signOut as fbSignOut,
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
 } from "firebase/auth";
+import React, { createContext, useEffect, useMemo, useState } from "react";
 
 import { auth } from "@/lib/firebase";
 
@@ -16,6 +16,7 @@ export type AuthCtx = {
   user: User | null;
   idToken: string | null;
   loading: boolean;
+  ready: boolean;
 
   signInWithEmail(email: string, password: string): Promise<User>;
   signUpWithEmail(email: string, password: string): Promise<User>;
@@ -35,6 +36,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [idToken, setIdToken] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -49,6 +51,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (!u) {
         setIdToken(null);
         setLoading(false);
+        setReady(true);
         return;
       }
 
@@ -61,7 +64,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (!alive) return;
         setIdToken(null);
       } finally {
-        if (alive) setLoading(false);
+        if (alive) {
+          setLoading(false);
+          setReady(true);
+        }
       }
     });
 
@@ -76,6 +82,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       user,
       idToken,
       loading,
+      ready,
 
       async signInWithEmail(email: string, password: string) {
         const cred = await signInWithEmailAndPassword(auth, email, password);
@@ -112,7 +119,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return token;
       },
     }),
-    [user, idToken, loading],
+    [user, idToken, loading, ready],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
