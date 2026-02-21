@@ -23,8 +23,7 @@ import { PRODUCT_NAME_MAX_LENGTH } from "@/constants/ui";
 import { searchProducts } from "@/features/discovery/api";
 import type { ProductSummary } from "@/features/discovery/types";
 
-import { LogOut, Search as SearchIcon } from "lucide-react";
-
+import { LogOut, Search as SearchIcon, X } from "lucide-react";
 // ✅ 追加：AuthProvider から getIdToken を使う
 import { useAuth } from "@/auth/useAuth";
 
@@ -318,6 +317,43 @@ export default function ProductsPage() {
                   // ↑ もしこれで崩れるなら次の1行にしてもOK
                   // if (e.key === "Enter") doSearch(1)
                 }}
+                rightSlot={
+                  // ✅ 追加：入力クリア（入力も一覧も消して初期状態に戻す）
+                  <button
+                    type="button"
+                    aria-label="入力を消す"
+                    disabled={loading || !keyword.trim()}
+                    onClick={() => {
+                      // コメント：入力を空にする
+                      setKeyword("");
+
+                      // コメント：検索結果を消して「未検索状態」に戻す
+                      setItems([]);
+                      setTotal(0);
+                      setErrorMsg(null);
+                      setPage(1);
+
+                      // コメント：URLクエリ保持している場合、URLも初期に戻す
+                      router.replace("/products");
+
+                      // コメント：スクロールも先頭に戻す（main がスクロールコンテナ）
+                      const el = mainRef.current;
+                      if (el) el.scrollTop = 0;
+
+                      // コメント：スクロール復元フラグが残っていると邪魔なので消す
+                      try {
+                        sessionStorage.removeItem("products:restoreScroll");
+                      } catch {
+                        // sessionStorage が使えなくても落とさない
+                      }
+                    }}
+                    className={`p-1 rounded-md ${
+                      loading || !keyword.trim() ? "text-gray-300" : "text-gray-500 active:scale-95"
+                    }`}
+                  >
+                    <X size={18} />
+                  </button>
+                }
               />
             </div>
 
