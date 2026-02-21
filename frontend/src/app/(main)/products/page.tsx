@@ -116,7 +116,7 @@ export default function ProductsPage() {
       />
 
       {/* 本体（スクロール領域） */}
-      <main className="flex-1 overflow-y-auto px-4 pt-4 pb-6 space-y-4">
+      <main className="flex-1 overflow-y-auto no-scrollbar px-4 pt-4 pb-6 space-y-4">
         {/* 検索エリア */}
         <Card>
           <div className="flex items-end gap-2">

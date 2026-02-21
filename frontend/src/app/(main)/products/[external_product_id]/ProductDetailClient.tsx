@@ -64,7 +64,7 @@ export default function ProductDetailClient({ externalProductId }: Props) {
     return (
       <AppFrame>
         <PageHeader title="戻る" />
-        <main className="flex-1 overflow-y-auto px-4 pt-4 pb-6">
+        <main className="flex-1 overflow-y-auto no-scrollbar px-4 pt-4 pb-6">
           <Card>
             <p className="text-sm text-gray-600">読み込み中…</p>
           </Card>
@@ -78,7 +78,7 @@ export default function ProductDetailClient({ externalProductId }: Props) {
     return (
       <AppFrame>
         <PageHeader title="戻る" />
-        <main className="flex-1 overflow-y-auto px-4 pt-4 pb-6">
+        <main className="flex-1 overflow-y-auto no-scrollbar px-4 pt-4 pb-6">
           <Card>
             <p className="text-sm font-bold">読み込みに失敗しました</p>
             <p className="mt-2 text-sm text-gray-600">もう一度試してね。</p>
@@ -95,8 +95,7 @@ export default function ProductDetailClient({ externalProductId }: Props) {
   return (
     <AppFrame>
       <PageHeader title="戻る" />
-
-      <main className="flex-1 overflow-y-auto px-4 pt-4 pb-6">
+      <main className="flex-1 overflow-y-auto no-scrollbar px-4 pt-4 pb-6">
         <Card>
           {/* 画像 */}
           <div className="rounded-2xl overflow-hidden bg-gray-100">
