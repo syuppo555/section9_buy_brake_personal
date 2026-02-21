@@ -3,6 +3,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
+import { useRouter } from "next/navigation"; // ✅ 追加：戻る操作に使う
 
 import AppFrame from "@/components/ui/AppFrame";
 import PageHeader from "@/components/ui/PageHeader";
@@ -20,6 +21,7 @@ type Props = {
 };
 
 export default function ProductDetailClient({ externalProductId }: Props) {
+  const router = useRouter(); // ✅ 追加
   // ✅ Firebase token を取る
   const { getIdToken } = useAuth();
 
@@ -27,6 +29,12 @@ export default function ProductDetailClient({ externalProductId }: Props) {
   const [product, setProduct] = useState<ProductDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  // ✅ 追加：左上「戻る」を押したら、ひとつ前の画面（検索結果）へ戻す
+  // コメント：検索条件・スクロール位置を保ちやすい（履歴で戻るため）
+  const handleBack = () => {
+    router.back();
+  };
 
   useEffect(() => {
     let alive = true;
@@ -63,7 +71,8 @@ export default function ProductDetailClient({ externalProductId }: Props) {
   if (loading) {
     return (
       <AppFrame>
-        <PageHeader title="戻る" />
+        {/* ✅ PageHeader 側に onBack を追加済みなら、ここで戻るが効く */}
+        <PageHeader title="" onBack={handleBack} />
         <main className="flex-1 overflow-y-auto no-scrollbar px-4 pt-4 pb-6">
           <Card>
             <p className="text-sm text-gray-600">読み込み中…</p>
@@ -77,7 +86,7 @@ export default function ProductDetailClient({ externalProductId }: Props) {
   if (errorMsg || !product) {
     return (
       <AppFrame>
-        <PageHeader title="戻る" />
+        <PageHeader title="" onBack={handleBack} />
         <main className="flex-1 overflow-y-auto no-scrollbar px-4 pt-4 pb-6">
           <Card>
             <p className="text-sm font-bold">読み込みに失敗しました</p>
@@ -94,7 +103,7 @@ export default function ProductDetailClient({ externalProductId }: Props) {
   // ✅ 成功（既存の表示をほぼそのまま）
   return (
     <AppFrame>
-      <PageHeader title="戻る" />
+      <PageHeader title="" onBack={handleBack} />
       <main className="flex-1 overflow-y-auto no-scrollbar px-4 pt-4 pb-6">
         <Card>
           {/* 画像 */}
