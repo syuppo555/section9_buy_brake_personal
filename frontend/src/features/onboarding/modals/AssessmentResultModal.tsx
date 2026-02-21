@@ -1,3 +1,4 @@
+//frontend/src/features/onboarding/modals/AssessmentResultModal.tsx
 "use client";
 
 import { ReactNode } from "react";
@@ -23,6 +24,8 @@ export default function AssessmentResultSheet({
         className="
           relative
           w-full
+          max-w-md
+          mx-4
           rounded-3xl
           bg-white
           p-6
