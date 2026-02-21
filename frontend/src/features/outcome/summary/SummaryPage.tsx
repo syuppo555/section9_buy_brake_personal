@@ -1,19 +1,22 @@
 // frontend/src/features/outcome/summary/SummaryPage.tsx
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
+import { useEffect, useMemo, useState } from "react";
 
 import AppFrame from "@/components/ui/AppFrame";
-import PageHeader from "@/components/ui/PageHeader";
-import Card from "@/components/ui/Card";
 import BottomTab from "@/components/ui/BottomTab";
+import Card from "@/components/ui/Card";
+import PageHeader from "@/components/ui/PageHeader";
 import PrimaryButton from "@/components/ui/PrimaryButton";
 
 import { getStatsSummary, StatsSummary } from "../api/getStatsSummary";
 import { getStatsWeekly, StatsWeeklyResponse } from "../api/getStatsWeekly";
 
 import WeeklyBarChart from "./components/WeeklyBarChart";
+
+import { AuthContext } from "@/auth/AuthProvider";
+import { useContext } from "react";
 
 const formatYen = (n: number) => new Intl.NumberFormat("ja-JP").format(n);
 
@@ -55,13 +58,16 @@ export const OutcomeSummaryPage = () => {
   const [summary, setSummary] = useState<StatsSummary | null>(null);
   const [weekly, setWeekly] = useState<StatsWeeklyResponse | null>(null);
 
+  const authCtx = useContext(AuthContext);
+
   useEffect(() => {
+    if (!authCtx?.ready) return;
     // ============================
     // 本来のAPI呼び出し
     // ============================
     getStatsSummary().then(setSummary).catch(console.error);
     getStatsWeekly().then(setWeekly).catch(console.error);
-  }, []);
+  }, [authCtx?.ready]);
 
   const tier = useMemo<PiggybankTier>(() => {
     if (!summary) return "black";
