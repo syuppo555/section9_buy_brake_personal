@@ -13,7 +13,7 @@ export default function SplashPage() {
   const REDIRECT_MS = 2600;
 
   useEffect(() => {
-  　const fadeTimer = setTimeout(() => {
+    const fadeTimer = setTimeout(() => {
       setFadeOut(true);
     }, FADE_START_MS);
 

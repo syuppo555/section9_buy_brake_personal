@@ -1,6 +1,7 @@
 //frontend/src/features/keep/hooks/useKeeps.ts
+import { AuthContext } from "@/auth/AuthProvider";
 import { apiDelete, apiGet } from "@/lib/api";
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 
 export type Keep = {
   id: string;
@@ -28,21 +29,36 @@ export function useKeeps() {
   // ==============================
   // 一覧取得
   // ==============================
+  const authCtx = useContext(AuthContext);
+
+  const ready = authCtx?.ready;
+  const user = authCtx?.user;
+
   useEffect(() => {
+    if (!ready || !user) return;
+
+    let cancelled = false;
+
     const fetchKeeps = async () => {
+      setLoading(true);
+
       try {
         const data = await apiGet<Keep[]>("/api/v1/keeps");
-        setKeeps(data);
+        if (!cancelled) setKeeps(data);
       } catch (error) {
         console.error("useKeeps error:", error);
-        setKeeps([]);
+        if (!cancelled) setKeeps([]);
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
 
     fetchKeeps();
-  }, []);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [ready, user]);
 
   // ==============================
   // 削除（リリース）
