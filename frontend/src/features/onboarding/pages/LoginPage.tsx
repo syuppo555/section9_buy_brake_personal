@@ -12,6 +12,8 @@ import TextInput from "@/components/ui/TextInput";
 import { useAuth } from "@/auth/useAuth";
 import { apiGet } from "@/lib/api";
 
+import Image from "next/image";
+
 export default function LoginPage() {
   const router = useRouter();
   const { signInWithEmail, getIdToken } = useAuth();
@@ -32,7 +34,6 @@ export default function LoginPage() {
 
       // 2️⃣ Backend検証（Bearer付与＋401なら1回だけ再送）
       await apiGet("/api/v1/users/me", {
-        auth: { getIdToken },
         fetchOptions: { cache: "no-store" },
       });
 
@@ -53,38 +54,18 @@ export default function LoginPage() {
           <div className="rounded-[28px] border border-purple-200 bg-white/80 shadow-xl px-8 py-10">
             {/* アイコン + タイトル */}
             <div className="flex flex-col items-center">
-              <div className="h-28 w-28 rounded-full bg-purple-100 flex items-center justify-center shadow-md">
-                {/* ✅ mainブランチと同じSVGを復元 */}
-                <svg
-                  width="52"
-                  height="52"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  className="text-purple-600"
-                  aria-hidden="true"
-                >
-                  <path
-                    d="M7 9V7a5 5 0 0 1 10 0v2"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                  />
-                  <path
-                    d="M6 9h12l-1 11H7L6 9Z"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinejoin="round"
-                  />
-                  <path
-                    d="M9 13a3 3 0 0 0 6 0"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                  />
-                </svg>
+              <div className="relative w-[180px] h-[180px] mb-6">
+                <Image
+                  src="/logo.png"
+                  alt="Buy Brake Logo"
+                  fill
+                  sizes="180px"
+                  className="object-contain"
+                  priority
+                />
               </div>
 
-              <h1 className="mt-8 text-4xl font-medium tracking-wide text-purple-700">Buy Brake</h1>
+              <h1 className="text-4xl font-medium tracking-wide text-purple-700">Buy Brake</h1>
               <p className="mt-3 text-base tracking-wide text-purple-600">
                 賢く買い物、しっかり節約
               </p>
