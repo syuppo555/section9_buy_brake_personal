@@ -1,6 +1,6 @@
 // frontend/src/lib/api.ts
 import { env } from "@/lib/env";
-import { auth } from "@/lib/firebase/client";
+import { auth, waitForAuthReady } from "@/lib/firebase/client";
 
 type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
@@ -71,7 +71,7 @@ async function request<T>(
         token = await getIdTokenFunc(force);
       } else {
         // 🔥 ② なければ Firebase auth から自動取得
-        const user = auth.currentUser;
+        const user = auth.currentUser ?? (await waitForAuthReady());
         if (user) {
           token = await user.getIdToken(force);
         }
@@ -91,9 +91,9 @@ async function request<T>(
   let res = await doFetch(await getHeadersWithToken(false));
 
   // --- 401なら常にリトライ ---
-　if (res.status === 401) {
-  　res = await doFetch(await getHeadersWithToken(true));
-　}
+  if (res.status === 401) {
+    res = await doFetch(await getHeadersWithToken(true));
+  }
 
   // --- 204 No Content ---
   if (res.status === 204) {

@@ -56,3 +56,19 @@ export async function postKeepEvent(
     payload: payload ?? {},
   });
 }
+
+/**
+ * LLM Confirm（購入前の問いかけ文取得）
+ */
+export type LlmTone = "light" | "gentle" | "coach" | "stop";
+
+export type LlmConfirmResponse = {
+  tone: LlmTone;
+  message: string;
+};
+
+export async function postLlmConfirm(keepID: string): Promise<LlmConfirmResponse> {
+  return apiPost(`/api/v1/llm/confirm`, {
+    keep_id: keepID,
+  });
+}
