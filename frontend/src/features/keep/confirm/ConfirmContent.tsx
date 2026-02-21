@@ -1,12 +1,20 @@
 // frontend/src/features/keep/confirm/ConfirmContent.tsx
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import Card from "@/components/ui/Card";
 import OutlineButton from "@/components/ui/OutlineButton";
 import PrimaryButton from "@/components/ui/PrimaryButton";
-import { postKeepEvent, postPurchaseIntent, postRedirected } from "@/features/keep/api";
+import {
+  postKeepEvent,
+  postLlmConfirm,
+  postPurchaseIntent,
+  postRedirected,
+} from "@/features/keep/api";
+
+import type { LlmTone } from "@/features/keep/api";
+
 import { useKeeps } from "@/features/keep/hooks/useKeeps";
 
 function extractLockedMessage(err: unknown): string | null {
@@ -41,13 +49,47 @@ export default function ConfirmContent({
   const yesInFlightRef = useRef(false);
   const noInFlightRef = useRef(false);
 
+  // ✅ LLM confirm 取得（StrictMode等での二重呼び出し対策）
+  const llmFetchedRef = useRef(false);
+
+  const [llmTone, setLlmTone] = useState<LlmTone>("gentle");
+  const [llmMessage, setLlmMessage] = useState<string>("");
+  const [llmLoading, setLlmLoading] = useState<boolean>(true);
+
   // ✅ confirm_shown：表示されたら1回だけ送る（失敗は握りつぶす）
   useEffect(() => {
     if (shownSentRef.current) return;
     shownSentRef.current = true;
 
-    console.log("confirm_shown effect fired", keep.id);
     postKeepEvent(keep.id, "confirm_shown").catch(() => {});
+  }, [keep.id]);
+
+  useEffect(() => {
+    llmFetchedRef.current = false;
+    setLlmLoading(true);
+    setLlmMessage("");
+    setLlmTone("gentle");
+  }, [keep.id]);
+
+  // ✅ LLM confirm：表示されたら1回だけ取得（失敗してもUXは止めない）
+  useEffect(() => {
+    if (llmFetchedRef.current) return;
+    llmFetchedRef.current = true;
+
+    setLlmLoading(true);
+    postLlmConfirm(keep.id)
+      .then((res) => {
+        setLlmTone(res.tone);
+        setLlmMessage(res.message);
+      })
+      .catch(() => {
+        // フォールバック（MVP）
+        setLlmTone("gentle");
+        setLlmMessage("少しだけ立ち止まって、いま買う理由を一言にしてみよう。");
+      })
+      .finally(() => {
+        setLlmLoading(false);
+      });
   }, [keep.id]);
 
   const handleYes = async () => {
@@ -95,6 +137,16 @@ export default function ConfirmContent({
     <Card className="w-full border border-purple-200">
       <div className="space-y-3 text-center">
         <div className="text-sm font-semibold">購入しますか？</div>
+
+        {/* ★この下に追加 */}
+        <div
+          className={[
+            "rounded-xl px-3 py-2 text-left text-sm",
+            llmTone === "stop" ? "bg-red-50 border border-red-200" : "bg-slate-50",
+          ].join(" ")}
+        >
+          {llmLoading ? "メッセージを準備中…" : llmMessage}
+        </div>
 
         <div className="rounded-xl bg-slate-50 px-3 py-2 text-left">
           <div className="text-xs font-medium line-clamp-2">{keep.product_name}</div>

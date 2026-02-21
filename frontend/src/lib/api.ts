@@ -1,6 +1,6 @@
 // frontend/src/lib/api.ts
 import { env } from "@/lib/env";
-import { auth } from "@/lib/firebase/client";
+import { auth, waitForAuthReady } from "@/lib/firebase/client";
 
 type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
@@ -71,7 +71,7 @@ async function request<T>(
         token = await getIdTokenFunc(force);
       } else {
         // 🔥 ② なければ Firebase auth から自動取得
-        const user = auth.currentUser;
+        const user = auth.currentUser ?? (await waitForAuthReady());
         if (user) {
           token = await user.getIdToken(force);
         }
