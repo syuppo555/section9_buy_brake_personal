@@ -1,25 +1,26 @@
 // frontend/src/app/(auth)/signup/page.tsx 🍇
 "use client";
 
-import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useMemo, useRef, useState } from "react";
 
 import AppFrame from "@/components/ui/AppFrame";
-import PageHeader from "@/components/ui/PageHeader";
 import Card from "@/components/ui/Card";
-import TextInput from "@/components/ui/TextInput";
-import PrimaryButton from "@/components/ui/PrimaryButton";
 import OutlineButton from "@/components/ui/OutlineButton";
+import PageHeader from "@/components/ui/PageHeader";
+import PrimaryButton from "@/components/ui/PrimaryButton";
 import SelectInput from "@/components/ui/SelectInput";
+import TextInput from "@/components/ui/TextInput";
 
 import { useAuth } from "@/auth/useAuth";
 import { patchMe } from "@/features/onboarding/api/users";
+import AssessmentResultSheet from "@/features/onboarding/modals/AssessmentResultModal";
 
+import { AssessmentResultOut, postAssessment } from "@/features/onboarding/assessment/api";
 import {
   ASSESSMENT_QUESTIONS,
   CHECKLIST_VERSION,
 } from "@/features/onboarding/assessment/questions";
-import { postAssessment, AssessmentResultOut } from "@/features/onboarding/assessment/api";
 
 function toErrorMessage(err: unknown, fallback: string) {
   // ✅ 画面に出すエラー文字列を安全に作る
@@ -182,13 +183,15 @@ export default function SignupPage() {
 
   return (
     <AppFrame>
-      {/* ★ここがスマホ枠になる */}
-      <PageHeader title="新規登録" />
+      <div className="flex flex-col h-screen overflow-hidden">
+        {/* ヘッダー固定 */}
+        <div className="shrink-0">
+          <PageHeader title="新規登録" />
+        </div>
 
-      <div className="p-5 space-y-4">
-        {/* Step1: 新規登録 */}
-        <Card>
-          <fieldset disabled={loading} className={loading ? "opacity-60" : ""}>
+        {/* フォーム固定 */}
+        <div className="shrink-0 p-5 space-y-4">
+          <Card>
             <div className="space-y-3">
               <TextInput
                 label="メールアドレス"
@@ -208,37 +211,22 @@ export default function SignupPage() {
 
               {error && <p className="text-sm text-red-600">{error}</p>}
 
-              <PrimaryButton onClick={onSignup}>
-                {loading ? "処理中..." : "メールで新規登録 → 依存症チェックへ"}
-              </PrimaryButton>
+              <PrimaryButton onClick={onSignup}>メールで新規登録 → 依存症チェックへ</PrimaryButton>
 
               <OutlineButton onClick={() => router.push("/login")}>ログインへ戻る</OutlineButton>
-
-              {!canSubmitSignup && !loading && (
-                <p className="text-xs text-gray-500">
-                  メールアドレスとパスワード（6文字以上）を入力してください。
-                </p>
-              )}
             </div>
-          </fieldset>
-        </Card>
+          </Card>
+        </div>
 
-        {/* ここがスクロール先 */}
-        <div ref={assessmentRef} />
-
-        {/* Step2: 依存症チェック */}
+        {/* ここだけスクロール */}
         {step !== "signup" && (
-          <Card>
-            <fieldset disabled={loading} className={loading ? "opacity-60" : ""}>
+          <div className="flex-1 overflow-y-auto overflow-x-hidden no-scrollbar px-5 pb-5">
+            <Card>
               <div className="space-y-3">
                 <div className="text-sm font-bold">セルフチェック（YES / NO）</div>
 
                 {ASSESSMENT_QUESTIONS.map((q, idx) => {
                   const v = answers[q.id];
-                  const yesSelected = v === true;
-                  const noSelected = v === false;
-
-                  // ✅ 選択中だけ色を変える（未選択はそのまま）
                   const selectedClass = "bg-purple-600 text-white border-purple-600";
 
                   return (
@@ -249,17 +237,15 @@ export default function SignupPage() {
 
                       <div className="mt-2 flex gap-2">
                         <OutlineButton
-                          fullWidth={false}
+                          className={`flex-1 ${v === true ? selectedClass : ""}`}
                           onClick={() => setYesNo(q.id, true)}
-                          className={`flex-1 ${yesSelected ? selectedClass : ""}`}
                         >
                           YES
                         </OutlineButton>
 
                         <OutlineButton
-                          fullWidth={false}
+                          className={`flex-1 ${v === false ? selectedClass : ""}`}
                           onClick={() => setYesNo(q.id, false)}
-                          className={`flex-1 ${noSelected ? selectedClass : ""}`}
                         >
                           NO
                         </OutlineButton>
@@ -268,80 +254,47 @@ export default function SignupPage() {
                   );
                 })}
 
-                <PrimaryButton onClick={onSubmitAssessment}>
-                  {loading ? "送信中..." : "チェックを送信"}
-                </PrimaryButton>
-
-                {/* Step3: 結果表示 */}
-                {result && (
-                  <div className="rounded-md border p-3 text-sm space-y-3">
-                    {/* ✅ ① コメント表示（文章でわかりやすく） */}
-                    <div className="space-y-1">
-                      <div>あなたの依存症度は「{levelToJapanese(result.level)}」です。</div>
-                      <div>
-                        推奨キープ時間は「
-                        {formatKeepDurationForDisplay(result.recommended_keep_duration_hours)}
-                        」です。
-                      </div>
-                    </div>
-
-                    {/* ✅ ② プルダウン（共通UIの SelectInput を使う） */}
-                    <SelectInput
-                      label="キープ時間（自分で選べます）"
-                      value={selectedKeepDurationHours}
-                      options={result.selectable_keep_durations_hours.map((h) => ({
-                        value: String(h),
-                        label: formatKeepDurationForDisplay(h),
-                      }))}
-                      onChange={(e) => {
-                        // ✅ SelectInput の設計通り、画面側 state を更新する
-                        setSelectedKeepDurationHours(e.target.value);
-                      }}
-                    />
-
-                    {/* ✅ 表示確認用（不要なら消してOK：機能には影響しない） */}
-                    <div className="text-xs text-gray-500">
-                      現在のキープ時間：
-                      {formatKeepDurationForDisplay(Number(selectedKeepDurationHours))}
-                    </div>
-
-                    <PrimaryButton
-                      onClick={async () => {
-                        if (!selectedKeepDurationHours) return;
-
-                        try {
-                          setLoading(true);
-                          setError(null);
-
-                          // ✅ FirebaseのIDトークン取得
-                          const idToken = await getIdToken();
-
-                          // ✅ string → number に変換
-                          const keepHours = Number(selectedKeepDurationHours);
-
-                          // ✅ DB保存
-                          await patchMe(idToken, {
-                            keep_duration_hours: keepHours,
-                          });
-
-                          // ✅ 保存成功 → 商品検索画面へ
-                          router.replace("/products");
-                        } catch (e) {
-                          setError("キープ時間の保存に失敗しました");
-                        } finally {
-                          setLoading(false);
-                        }
-                      }}
-                    >
-                      次へ
-                    </PrimaryButton>
-                  </div>
-                )}
+                <PrimaryButton onClick={onSubmitAssessment}>チェックを送信</PrimaryButton>
               </div>
-            </fieldset>
-          </Card>
+            </Card>
+          </div>
         )}
       </div>
+
+      <AssessmentResultSheet open={!!result} onClose={() => setResult(null)}>
+        {result && (
+          <div>
+            <div>あなたの依存症度の傾向は 「{levelToJapanese(result.level)}」 です。</div>
+
+            <div>
+              推奨キープ時間：
+              {formatKeepDurationForDisplay(result.recommended_keep_duration_hours)}
+            </div>
+
+            <SelectInput
+              label="キープ時間を選んでください"
+              value={selectedKeepDurationHours}
+              options={result.selectable_keep_durations_hours.map((h) => ({
+                value: String(h),
+                label: formatKeepDurationForDisplay(h),
+              }))}
+              onChange={(e) => setSelectedKeepDurationHours(e.target.value)}
+            />
+
+            <PrimaryButton
+              onClick={async () => {
+                const idToken = await getIdToken();
+                await patchMe(idToken, {
+                  keep_duration_hours: Number(selectedKeepDurationHours),
+                });
+                router.replace("/products");
+              }}
+            >
+              買い物スタート
+            </PrimaryButton>
+          </div>
+        )}
+      </AssessmentResultSheet>
     </AppFrame>
   );
 }
