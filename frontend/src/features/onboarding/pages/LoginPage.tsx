@@ -54,7 +54,7 @@ export default function LoginPage() {
           <div className="rounded-[28px] border border-purple-200 bg-white/80 shadow-xl px-8 py-10">
             {/* アイコン + タイトル */}
             <div className="flex flex-col items-center">
-              <div className="relative w-[180px] h-[180px] mb26">
+              <div className="relative w-[180px] h-[180px] mb-6">
                 <Image
                   src="/logo.png"
                   alt="Buy Brake Logo"
