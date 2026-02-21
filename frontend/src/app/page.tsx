@@ -13,16 +13,7 @@ export default function SplashPage() {
   const REDIRECT_MS = 2600;
 
   useEffect(() => {
-    const hasVisited = sessionStorage.getItem("visited");
-
-    if (hasVisited) {
-      router.replace("/login");
-      return;
-    }
-
-    sessionStorage.setItem("visited", "true");
-
-    const fadeTimer = setTimeout(() => {
+  　const fadeTimer = setTimeout(() => {
       setFadeOut(true);
     }, FADE_START_MS);
 
