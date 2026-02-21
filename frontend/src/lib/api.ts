@@ -91,9 +91,9 @@ async function request<T>(
   let res = await doFetch(await getHeadersWithToken(false));
 
   // --- 401なら常にリトライ ---
- if (res.status === 401) {
-   res = await doFetch(await getHeadersWithToken(true));
-
+  if (res.status === 401) {
+    res = await doFetch(await getHeadersWithToken(true));
+  }
 
   // --- 204 No Content ---
   if (res.status === 204) {
