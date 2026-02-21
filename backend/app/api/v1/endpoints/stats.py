@@ -11,6 +11,8 @@ from sqlalchemy.exc import ProgrammingError
 
 from app.db.session import get_db
 from app.schemas.stats import StatsSummaryResponse, StatsWeeklyResponse, StatsHistoryResponse
+from app.api.deps import get_current_user
+from app.models.user import User
 
 
 # =========================
@@ -39,6 +41,7 @@ JST = timezone(timedelta(hours=9))
 @router.get("/summary", response_model=StatsSummaryResponse)
 def get_stats_summary(
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),  # ✅ 追加
 ):
     try:
         from app.models.keep import Keep  # ←ここで import（遅延）
@@ -48,6 +51,7 @@ def get_stats_summary(
                 func.count(Keep.id).label("deleted_count"),
                 func.coalesce(func.sum(Keep.price_yen), 0).label("deleted_amount_yen"),
             )
+            .filter(Keep.user_id == current_user.id)  # ✅ 追加（最重要）
             .filter(Keep.status == "deleted")
             .filter(Keep.deleted_at.isnot(None))
             .one()
@@ -84,7 +88,10 @@ def get_stats_summary(
         "- データがない日は 0 埋めで必ず7日分返します。"
     ),
 )
-def get_stats_weekly(db: Session = Depends(get_db)):
+def get_stats_weekly(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),  # ✅ 追加,
+):
     """
     直近7日（今日含む）の keeps.deleted_at を基準に
     日別の deleted_count / deleted_amount_yen を返す。
@@ -108,6 +115,7 @@ def get_stats_weekly(db: Session = Depends(get_db)):
                 func.count(Keep.id).label("deleted_count"),
                 func.coalesce(func.sum(Keep.price_yen), 0).label("deleted_amount_yen"),
             )
+            .filter(Keep.user_id == current_user.id)  # ✅ 追加（最重要）
             .filter(Keep.status == "deleted")
             .filter(Keep.deleted_at.isnot(None))
             .filter(Keep.deleted_at >= start_dt, Keep.deleted_at < end_dt)
@@ -160,6 +168,7 @@ def get_stats_history(
     period: Literal["weekly", "monthly"] = Query("weekly", description="集計単位（weekly / monthly）"),
     limit: int = Query(10, ge=1, le=50, description="最近リリースした商品リストの件数"),
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),  # ✅ 追加
 ):
     """
     履歴画面用の集計API。
@@ -194,6 +203,7 @@ def get_stats_history(
                 func.coalesce(func.sum(Keep.price_yen), 0).label("amount_sum"),
             )
             # KPI定義「守れた＝deleted」を明示（将来の状態拡張に備える）
+            .filter(Keep.user_id == current_user.id)  # ✅ 追加（最重要）
             .filter(Keep.status == "deleted")
             .filter(Keep.deleted_at.isnot(None))
             .filter(Keep.deleted_at >= start_dt, Keep.deleted_at < end_dt)
@@ -210,6 +220,7 @@ def get_stats_history(
                 Keep.product_name,
                 Keep.price_yen,
             )
+            .filter(Keep.user_id == current_user.id)  # ✅ 追加（最重要）
             .filter(Keep.status == "deleted")
             .filter(Keep.deleted_at.isnot(None))
             .filter(Keep.deleted_at >= start_dt, Keep.deleted_at < end_dt)
