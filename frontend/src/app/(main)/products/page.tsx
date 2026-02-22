@@ -20,6 +20,8 @@ import IconButton from "@/components/ui/IconButton";
 import { truncateText } from "@/lib/text";
 import { PRODUCT_NAME_MAX_LENGTH } from "@/constants/ui";
 
+import { waitForAuthReady } from "@/lib/firebase/client";
+
 import { searchProducts } from "@/features/discovery/api";
 import type { ProductSummary } from "@/features/discovery/types";
 
@@ -167,6 +169,9 @@ export default function ProductsPage() {
       setErrorMsg(null);
 
       try {
+        // ✅ 認証必須APIを叩く前に、Firebaseのログイン状態が確定するまで待つ
+        await waitForAuthReady();
+
         const res = await searchProducts({
           q,
           page: nextPage,
