@@ -39,10 +39,21 @@ from app.core.exceptions import KeepValidationError
 from app.models.keep import Keep
 
 class KeepService:
+    """
+    Keep機能の業務ロジックを一元管理するService（SSOT）
+    """
+
+    # API/要件の選択肢に合わせて「許可するキープ時間」を固定
+    # （必要なら config/settings に移してもOK）
+    ALLOWED_KEEP_DURATION_HOURS: set[int] = {24, 72, 192, 336}
+
     def __init__(self, keep_repo, keep_event_repo):
         self.keep_repo = keep_repo
         self.keep_event_repo = keep_event_repo
-
+    
+    # ==============================
+    # 作成（POST /keeps 用）
+    # ==============================
     def create_keep(
         self,
         *,
@@ -64,12 +75,20 @@ class KeepService:
         if not reason or not reason.strip():
             raise KeepValidationError("reason is required")
         
-        if keep_duration_hours <= 0:
-            raise KeepValidationError("keep_duration_hours must be positive")
-        
         if not source or not external_product_id:
             raise KeepValidationError("product identity is required")
-
+        
+        if not product_name or not product_name.strip():
+            raise KeepValidationError("product_name is required")
+        
+        if price_yen is None or price_yen <= 0:
+            raise KeepValidationError("invalid_price")
+        
+        if not product_url or not str(product_url).strip():
+            raise KeepValidationError("product_url is required")
+        
+        if keep_duration_hours not in self.ALLOWED_KEEP_DURATION_HOURS:
+            raise KeepValidationError("invalid_keep_duration")
         
         # --- time calculation ---
         now = datetime.now(timezone.utc)
@@ -112,13 +131,15 @@ class KeepService:
     # 削除（DELETE /keeps/{id} 用）
     # ==============================
     def delete_keep(
-            self, 
-            *,
-            keep_id: str,
-            user_id: str,
-    ) -> None:
+        self, 
+        *,
+        keep_id: str,
+        user_id: str,
+    ) -> str:
         """
         keep を論理削除する
+        - 既にdeletedなら冪等にOK
+        - redirected は最終状態なので削除は不可（要件に合わせてここで禁止）
         """
 
         # --- fetch ---
@@ -130,9 +151,14 @@ class KeepService:
         if keep is None:
             raise KeepValidationError("keep not found")
         
-        # --- double delete protection ---
+        # --- idempotency ---
         if keep.status == "deleted":
             return keep_id
+        
+        # --- status guard ---
+        # 仕様：redirected は最終状態 → 削除不可
+        if keep.status == "redirected":
+            raise KeepValidationError("invalid_status_transition")
 
         # --- update ---
         now = datetime.now(timezone.utc)
@@ -181,23 +207,31 @@ class KeepService:
         if keep is None:
             raise KeepValidationError("keep not found")
         
+        # --- status guard ---
+        # deleted / redirected は最終状態なので purchase_intent は不可
+        if keep.status in {"deleted", "redirected"}:
+            raise KeepValidationError("invalid_status_transition")
+        
         # --- 期限前ガード ---
         now = datetime.now(timezone.utc)
         if now < keep.keep_until:
+            # NOTE: ここはAPI層で 403 LockedResponse に変換される想定
+            # （KeepValidationError をそのまま使うなら、例外→HTTPのマッピングで 403 を返す)
             raise KeepValidationError(
                 "keep_locked",
                 keep_until=keep.keep_until,
             )
         
-        # --- 冪等性(べきとうせい)（すでに purchase_intent 済み） ---
+        # --- idempotency（すでに purchase_intent 済み） ---
         if keep.status == "purchase_intent":
             return keep
+        
         # --- status 遷移 ---
-        keep.status = "purchase_intent"
         self.keep_repo.update_status(
             keep_id=keep.id,
             status="purchase_intent",
         )
+        keep.status = "purchase_intent"
 
         # --- event logging ---
         self.keep_event_repo.create(
@@ -287,9 +321,7 @@ class KeepService:
         
         # --- status guard ---
         if keep.status != "purchase_intent":
-            raise KeepValidationError(
-                "invalid_status_transition",
-            )
+            raise KeepValidationError("invalid_status_transition")
         
         # --- update ---
         now = datetime.now(timezone.utc)
