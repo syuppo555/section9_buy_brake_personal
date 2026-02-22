@@ -263,7 +263,7 @@ export default function SignupPage() {
 
       <AssessmentResultSheet open={!!result} onClose={() => setResult(null)}>
         {result && (
-          <div>
+          <div className="space-y-2">
             <div>あなたの依存症度の傾向は 「{levelToJapanese(result.level)}」 です。</div>
 
             <div>
