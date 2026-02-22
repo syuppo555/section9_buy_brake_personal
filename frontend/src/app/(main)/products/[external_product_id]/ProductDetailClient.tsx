@@ -9,9 +9,9 @@ import AppFrame from "@/components/ui/AppFrame";
 import PageHeader from "@/components/ui/PageHeader";
 import Card from "@/components/ui/Card";
 
-import { useAuth } from "@/auth/useAuth";
 import { getProductDetail } from "@/features/discovery/api";
 import type { ProductDetail } from "@/features/discovery/types";
+import { waitForAuthReady } from "@/lib/firebase/client";
 
 // ✅ 既存：Keepフォーム（Client Component）
 import KeepForm from "./KeepForm";
@@ -22,8 +22,6 @@ type Props = {
 
 export default function ProductDetailClient({ externalProductId }: Props) {
   const router = useRouter(); // ✅ 追加
-  // ✅ Firebase token を取る
-  const { getIdToken } = useAuth();
 
   // ✅ 画面状態
   const [product, setProduct] = useState<ProductDetail | null>(null);
@@ -44,8 +42,10 @@ export default function ProductDetailClient({ externalProductId }: Props) {
       setErrorMsg(null);
 
       try {
-        // ✅ Authorization付きで商品詳細を取得（バックが認証必須でもOK）
-        const p = await getProductDetail(externalProductId, { getIdToken });
+        // ✅ 認証必須APIを叩く前に、Firebaseのログイン状態が確定するまで待つ
+        await waitForAuthReady();
+
+        const p = await getProductDetail(externalProductId);
         if (!alive) return;
         setProduct(p);
       } catch (e) {
@@ -63,7 +63,7 @@ export default function ProductDetailClient({ externalProductId }: Props) {
     return () => {
       alive = false;
     };
-  }, [externalProductId, getIdToken]);
+  }, [externalProductId]);
 
   const mainImage = useMemo(() => product?.image_urls?.[0] ?? null, [product]);
 

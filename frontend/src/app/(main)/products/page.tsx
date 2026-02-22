@@ -20,12 +20,12 @@ import IconButton from "@/components/ui/IconButton";
 import { truncateText } from "@/lib/text";
 import { PRODUCT_NAME_MAX_LENGTH } from "@/constants/ui";
 
+import { waitForAuthReady } from "@/lib/firebase/client";
+
 import { searchProducts } from "@/features/discovery/api";
 import type { ProductSummary } from "@/features/discovery/types";
 
 import { LogOut, Search as SearchIcon, X } from "lucide-react";
-// ✅ 追加：AuthProvider から getIdToken を使う
-import { useAuth } from "@/auth/useAuth";
 
 type Provider = "rakuten" | "amazon" | "yahoo";
 
@@ -62,9 +62,6 @@ export default function ProductsPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const totalPages = useMemo(() => Math.max(1, Math.ceil(total / pageSize)), [total, pageSize]);
-
-  // ✅ 追加：ログイン済ユーザーのトークン取得関数
-  const { getIdToken } = useAuth();
 
   // ✅ 追加：main がスクロール領域なので ref で取る
   const mainRef = useRef<HTMLElement | null>(null);
@@ -172,17 +169,15 @@ export default function ProductsPage() {
       setErrorMsg(null);
 
       try {
-        // ✅ ここが変更点：
-        // getIdToken を searchProducts に渡して Authorization を付ける
-        const res = await searchProducts(
-          {
-            q,
-            page: nextPage,
-            pageSize,
-            providers: ["rakuten"],
-          },
-          { getIdToken }, // ← 追加
-        );
+        // ✅ 認証必須APIを叩く前に、Firebaseのログイン状態が確定するまで待つ
+        await waitForAuthReady();
+
+        const res = await searchProducts({
+          q,
+          page: nextPage,
+          pageSize,
+          providers: ["rakuten"],
+        });
 
         setItems(res.items);
         setTotal(res.total);
@@ -208,7 +203,7 @@ export default function ProductsPage() {
         setLoading(false);
       }
     },
-    [keyword, provider, pageSize, getIdToken, pushQuery],
+    [keyword, provider, pageSize, pushQuery],
   );
 
   // ==============================
