@@ -8,7 +8,7 @@ export default function KeepsLayout({ children }: { children: React.ReactNode })
   return (
     <AppFrame>
       <PageHeader title="キープ商品" />
-      <div className="flex-1 overflow-y-auto p-4 relative">{children}</div>
+      <div className="flex-1 overflow-y-auto no-scrollbar p-4 relative">{children}</div>
       <BottomTab />
     </AppFrame>
   );
