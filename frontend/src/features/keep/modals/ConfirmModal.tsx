@@ -23,7 +23,9 @@ export default function ConfirmModal({
           keep={keep}
           onDelete={onDelete}
           onConfirmSuccess={() => router.replace("/keeps")}
-          onCancel={(price) => router.replace(`/keeps?modal=encourage&priceYen=${price}`)}
+          onCancel={(price) =>
+            router.replace(`/keeps?modal=encourage&priceYen=${price}&keepId=${keep.id}`)
+          }
         />
       </div>
     </div>

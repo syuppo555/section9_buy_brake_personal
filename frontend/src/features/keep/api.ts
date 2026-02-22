@@ -56,3 +56,10 @@ export async function postKeepEvent(
     payload: payload ?? {},
   });
 }
+
+// LLM Encourage（削除後の称賛メッセージ取得）
+export async function postLlmEncourage(keepID: string) {
+  return apiPost(`/api/v1/llm/encourage`, {
+    keep_id: keepID,
+  });
+}
