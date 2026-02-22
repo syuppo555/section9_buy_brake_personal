@@ -1,11 +1,11 @@
 // frontend/src/features/onboarding/hooks/useOnboardingGate.ts
 "use client";
 
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { useRouter, usePathname } from "next/navigation";
 
 import { useAuth } from "@/auth/useAuth";
-import { getMeWithToken } from "@/lib/api";
+import { apiGet } from "@/lib/api";
 
 type MeGate = { addiction_level: number | null };
 
@@ -53,15 +53,10 @@ export function useOnboardingGate(opts?: Options) {
       // 2) ログイン済み → token 取得 → users/me
       try {
         // ✅ 初回や復帰直後の「空・古いtoken」を避ける
-        const token = await user.getIdToken(true);
-
-        if (!token) {
-          throw new Error("Missing ID token (empty). Firebase auth not ready yet.");
-        }
-
-        const me = await getMeWithToken(token);
+        const me = await apiGet<MeGate>("/users/me");
 
         if (cancelled) return;
+
         setState({ status: "ready", me });
 
         // 3) addiction_level null なら診断へ、それ以外はメインへ
