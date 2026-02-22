@@ -3,6 +3,7 @@
 
 from datetime import datetime, date, time, timedelta, timezone
 from typing import Dict, Literal, List
+import logging
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
@@ -14,6 +15,11 @@ from app.schemas.stats import StatsSummaryResponse, StatsWeeklyResponse, StatsHi
 from app.api.deps import get_current_user
 from app.models.user import User
 
+logger = logging.getLogger(__name__)
+
+router = APIRouter()
+
+JST = timezone(timedelta(hours=9))
 
 # =========================
 # Tier 判定ロジック
@@ -32,11 +38,9 @@ def judge_tier(deleted_count: int) -> str:
     else:
         return "gold"
 
-
-router = APIRouter()
-
-JST = timezone(timedelta(hours=9))
-
+# ============================================================
+# GET /summary
+# ============================================================
 
 @router.get("/summary", response_model=StatsSummaryResponse)
 def get_stats_summary(
@@ -61,7 +65,7 @@ def get_stats_summary(
         deleted_amount_yen = int(row.deleted_amount_yen or 0)
 
     except (ProgrammingError, ModuleNotFoundError):
-        # keeps テーブル未作成などの安全フォールバック
+        logger.exception("Stats summary query failed")
         deleted_count = 0
         deleted_amount_yen = 0
 
@@ -75,6 +79,10 @@ def get_stats_summary(
         piggybank_tier=piggybank_tier,
         show_billing_cta=show_billing_cta,
     )
+
+# ============================================================
+# GET /weekly
+# ============================================================
 
 @router.get(
     "/weekly",
@@ -124,6 +132,7 @@ def get_stats_weekly(
             .all()
         )
     except (ProgrammingError, ModuleNotFoundError):
+        logger.exception("Stats weekly query failed")
         rows = []
 
     # 3) DB結果を "YYYY-MM-DD" -> 集計値 dict にする
@@ -152,6 +161,10 @@ def get_stats_weekly(
 
     return StatsWeeklyResponse(items=items)
 
+# ============================================================
+# GET /history
+# ============================================================
+
 @router.get(
     "/history",
     response_model=StatsHistoryResponse,
@@ -161,7 +174,6 @@ def get_stats_weekly(
         "- period=weekly|monthly で集計単位を切り替えます。\n"
         "- series は累計金額の推移（折れ線グラフ用）です。\n"
         "- items は最近リリースした商品リスト（最新順）です。\n"
-        "※ MVPでは user_id スコープは未対応（全体集計）"
     ),
 )
 def get_stats_history(
@@ -230,7 +242,7 @@ def get_stats_history(
         )
 
     except (ProgrammingError, ModuleNotFoundError):
-        # keeps テーブル未作成などの安全フォールバック
+        logger.exception("Stats history query failed")
         rows = []
         item_rows = []
 
