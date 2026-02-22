@@ -3,6 +3,23 @@
 // ✅ 直接 fetch せず、lib/api.ts 経由に統一する
 import { apiDelete, apiPost } from "@/lib/api";
 
+type PiggybankTier = "black" | "pink" | "silver" | "gold";
+
+// LLM Encourage（削除後の称賛メッセージ取得）
+export async function postLlmEncourage(
+  keepId: string,
+  stats: {
+    piggybank_tier: PiggybankTier;
+    deleted_count: number;
+    deleted_amount_yen: number;
+  },
+) {
+  return apiPost("/api/v1/llm/encourage", {
+    keep_id: keepId,
+    stats,
+  });
+}
+
 /**
  * Keepイベントの型（フロントが送るイベント種別）
  */
@@ -35,7 +52,7 @@ export async function postRedirected(keepID: string) {
  * キープ削除（204対応）
  */
 export async function deleteKeep(keepID: string): Promise<void> {
-  // ✅  fetch → apiDelete（204は lib/api.ts がハンドリング）
+  // ✅ fetch → apiDelete（204は lib/api.ts がハンドリング）
   await apiDelete(`/api/v1/keeps/${keepID}`);
 }
 
@@ -44,7 +61,6 @@ export async function deleteKeep(keepID: string): Promise<void> {
  * event_type は KeepEventType を参照
  */
 // NOTE: deleted は DELETE API 側で backend が自動記録するため、フロントからは送らない（通常）
-
 export async function postKeepEvent(
   keepID: string,
   eventType: KeepEventType,
@@ -54,12 +70,5 @@ export async function postKeepEvent(
   return apiPost(`/api/v1/keeps/${keepID}/events`, {
     event_type: eventType,
     payload: payload ?? {},
-  });
-}
-
-// LLM Encourage（削除後の称賛メッセージ取得）
-export async function postLlmEncourage(keepID: string) {
-  return apiPost(`/api/v1/llm/encourage`, {
-    keep_id: keepID,
   });
 }
