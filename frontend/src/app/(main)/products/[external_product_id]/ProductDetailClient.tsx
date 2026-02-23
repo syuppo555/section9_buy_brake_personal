@@ -14,7 +14,7 @@ import type { ProductDetail } from "@/features/discovery/types";
 import { waitForAuthReady } from "@/lib/firebase/client";
 
 // ✅ 追加：表示前整形（高画質URL / description整形）
-import { formatProductDescription, upgradeRakutenImageUrl } from "@/features/discovery/utils";
+import { formatDescription, formatImageUrlForDisplay } from "@/features/discovery/utils";
 
 // ✅ 既存：Keepフォーム（Client Component）
 import KeepForm from "./KeepForm";
@@ -72,22 +72,15 @@ export default function ProductDetailClient({ externalProductId }: Props) {
   const mainImage: string | null = useMemo(() => {
     const raw: string | null = product?.image_urls?.[0] ?? null;
     if (!raw) return null;
-    return upgradeRakutenImageUrl(raw, 1000);
+    const source: string = product?.source ?? "unknown";
+    return formatImageUrlForDisplay(raw, source);
   }, [product]);
 
   // ✅ description を「安全にテキスト化して」読みやすく整形する
   const formattedDescription: string | null = useMemo(() => {
-    return formatProductDescription(product?.description ?? null);
+    const source: string = product?.source ?? "unknown";
+    return formatDescription(product?.description ?? null, source);
   }, [product]);
-
-  // ✅ 一時デバッグ：RAW と 整形後を比較する（確認できたら消す）
-  useEffect((): void => {
-    if (!product) return;
-    // eslint-disable-next-line no-console
-    console.log("RAW:", product?.description);
-    // eslint-disable-next-line no-console
-    console.log("FORMATTED:", formattedDescription);
-  }, [product, formattedDescription]);
 
   // ✅ ローディング
   if (loading) {
