@@ -9,6 +9,23 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+
+  images: {
+    remotePatterns: [
+      {
+        protocol: "https",
+        hostname: "thumbnail.image.rakuten.co.jp",
+      },
+      {
+        protocol: "https",
+        hostname: "item.rakuten.co.jp",
+      },
+      {
+        protocol: "https",
+        hostname: "hbb.afl.rakuten.co.jp",
+      },
+    ],
+  },
 };
 
 export default nextConfig;
