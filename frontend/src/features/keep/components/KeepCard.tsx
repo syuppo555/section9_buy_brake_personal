@@ -1,5 +1,6 @@
 // frontend/src/features/keep/components/KeepCard.tsx
 import { useRouter } from "next/navigation";
+import Image from "next/image";
 
 import Card from "@/components/ui/Card";
 import OutlineButton from "@/components/ui/OutlineButton";
@@ -39,36 +40,47 @@ export function KeepCard({ keep, onDelete }: Props) {
   /**
    * 🗑 リリース
    * → encourage モーダルへ
+   *
+   * NOTE:
+   * - リリース後は keep が一覧から消える可能性があるため、
+   *   encourage 側は URL の keepId を唯一のソースとして表示できるようにする。
    */
   const handleReleaseClick = async () => {
     await onDelete(keep.id);
-    router.push(`/keeps?modal=encourage&priceYen=${keep.price_yen}`);
+
+    const params = new URLSearchParams({
+      modal: "encourage",
+      keepId: keep.id,
+      priceYen: String(keep.price_yen),
+    });
+
+    router.push(`/keeps?${params.toString()}`);
   };
 
   return (
     <Card>
       <div className="flex gap-3">
         {/* 画像 */}
-        <img
-          src={keep.product_image_url || "/placeholder.png"}
-          alt={keep.product_name || "商品画像"}
+        <Image
+          src={keep.product_image_url ?? "/placeholder.png"}
+          alt={keep.product_name ?? "商品画像"}
+          width={80}
+          height={80}
           className="h-20 w-20 rounded-md object-cover"
-          loading="lazy"
-          decoding="async"
         />
 
         {/* 商品情報 */}
-        <div className="flex flex-col gap-1 ml-auto">
+        <div className="ml-auto flex flex-col gap-1">
           <span className="text-xs text-gray-500">キープ中</span>
 
           {/* 商品名（表示用に文字数制限） */}
-          <span className="text-base font-semibold" title={keep.product_name}>
-            {truncateText(keep.product_name, PRODUCT_NAME_MAX_LENGTH)}
+          <span className="text-base font-semibold" title={keep.product_name ?? ""}>
+            {truncateText(keep.product_name ?? "", PRODUCT_NAME_MAX_LENGTH)}
           </span>
 
           <span className="text-sm text-gray-700">¥{keep.price_yen.toLocaleString()}</span>
 
-          {/* タイマー（期限後は 0 表示になる想定）  */}
+          {/* タイマー（期限後は 0 表示になる想定） */}
           <KeepTimer remainingSeconds={keep.remaining_seconds} />
 
           {/* ボタン群 */}

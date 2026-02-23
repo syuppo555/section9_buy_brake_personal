@@ -11,26 +11,26 @@ export default function KeepPage() {
   const searchParams = useSearchParams();
 
   const modal = searchParams.get("modal");
-  const keepId = searchParams.get("keepId");
+  const keepIdParam = searchParams.get("keepId"); // string | null
   const priceYen = searchParams.get("priceYen");
 
   if (loading) {
     return <p className="text-sm text-gray-500">読み込み中...</p>;
   }
 
-  // 選択中のkeepをここで決定（stateはここだけが持つ）
-  const selectedKeep = keeps.find((k) => k.id === keepId);
+  const selectedKeep = keeps.find((k) => k.id === keepIdParam);
+
   return (
     <>
       <KeepList keeps={keeps} onDelete={deleteKeep} />
 
-      {/* confirm モーダル */}
       {modal === "confirm" && selectedKeep && (
         <ConfirmModal keep={selectedKeep} onDelete={deleteKeep} />
       )}
 
-      {/* encourage は keep 不要 */}
-      {modal === "encourage" && priceYen && <EncourageModal priceYen={Number(priceYen)} />}
+      {modal === "encourage" && priceYen && keepIdParam && (
+        <EncourageModal priceYen={Number(priceYen)} keepId={keepIdParam} />
+      )}
     </>
   );
 }
