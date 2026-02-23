@@ -18,7 +18,7 @@ type Props = {
 
 export default function PageHeader({ title, onBack, rightSlot }: Props) {
   return (
-    <header className="px-4 pt-6 pb-4 bg-gradient-to-r from-purple-500 to-blue-500 text-white">
+    <header className="px-4 pt-[calc(env(safe-area-inset-top)+1.5rem)] pb-4 bg-gradient-to-r from-purple-500 to-blue-500 text-white">
       <div className="flex items-center justify-between">
         {/* ✅ 左：戻るボタン（onBack がある時だけ表示）＋タイトル（左のまま） */}
         <div className="flex items-center gap-3">
