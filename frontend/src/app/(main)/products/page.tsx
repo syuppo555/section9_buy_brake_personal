@@ -31,7 +31,7 @@ type Provider = "rakuten" | "amazon" | "yahoo";
 
 // ==============================
 // ✅ スクロール復元用（sessionStorageキー）
-// コメント：この画面は main がスクロールするので、window.scrollY ではなく main.scrollTop を保存する
+// コメント：この画面は「一覧エリア」だけがスクロールするので、window.scrollY ではなく scrollTop を保存する
 // ==============================
 const STORAGE_RESTORE_FLAG = "products:restoreScroll"; // "1" の時だけ復元を試す
 const STORAGE_SCROLL_KEY = (q: string, provider: Provider, page: number) =>
@@ -47,24 +47,27 @@ export default function ProductsPage() {
   const pageParam = Number(searchParams.get("page") ?? 1);
   const providerParam = (searchParams.get("provider") ?? "rakuten") as Provider;
 
-  const [keyword, setKeyword] = useState(qParam);
+  const [keyword, setKeyword] = useState<string>(qParam);
   const [provider, setProvider] = useState<Provider>(
     providerParam === "rakuten" || providerParam === "amazon" || providerParam === "yahoo"
       ? providerParam
       : "rakuten",
   ); // 今は楽天だけ有効
-  const [page, setPage] = useState(Number.isFinite(pageParam) && pageParam >= 1 ? pageParam : 1);
+  const [page, setPage] = useState<number>(
+    Number.isFinite(pageParam) && pageParam >= 1 ? pageParam : 1,
+  );
   const pageSize = 10;
 
   const [items, setItems] = useState<ProductSummary[]>([]);
-  const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(false);
+  const [total, setTotal] = useState<number>(0);
+  const [loading, setLoading] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const totalPages = useMemo(() => Math.max(1, Math.ceil(total / pageSize)), [total, pageSize]);
 
-  // ✅ 追加：main がスクロール領域なので ref で取る
-  const mainRef = useRef<HTMLElement | null>(null);
+  // ✅ 一覧エリアだけスクロールする（新規登録画面と同じ方式）
+  // コメント：スクロール復元・スクロールバー非表示・二重スクロール防止のため、スクロール担当を1つに固定する
+  const listScrollRef = useRef<HTMLDivElement | null>(null);
 
   // ==============================
   // ✅ URLを更新する helper
@@ -88,7 +91,7 @@ export default function ProductsPage() {
   // ✅ スクロール位置を保存する helper
   // ==============================
   const saveScroll = useCallback((q: string, pvd: Provider, p: number) => {
-    const el = mainRef.current;
+    const el = listScrollRef.current;
     if (!el) return;
     try {
       sessionStorage.setItem(STORAGE_SCROLL_KEY(q, pvd, p), String(el.scrollTop));
@@ -101,7 +104,7 @@ export default function ProductsPage() {
   // ✅ スクロール位置を復元する helper
   // ==============================
   const restoreScroll = useCallback((q: string, pvd: Provider, p: number) => {
-    const el = mainRef.current;
+    const el = listScrollRef.current;
     if (!el) return;
 
     try {
@@ -189,9 +192,9 @@ export default function ProductsPage() {
           pushQuery({ q, provider: pvd, page: res.page }, { replace: false });
         }
 
-        // ✅ 検索したらスクロールを先頭へ（復元時はしない）
+        // ✅ 検索したら一覧スクロールを先頭へ（復元時はしない）
         if (resetScrollTop) {
-          const el = mainRef.current;
+          const el = listScrollRef.current;
           if (el) el.scrollTop = 0;
         }
       } catch (e) {
@@ -257,7 +260,7 @@ export default function ProductsPage() {
   // コメント：戻る直前だけ保存でもいいが、確実性を上げるため常に保存
   // ==============================
   useEffect(() => {
-    const el = mainRef.current;
+    const el = listScrollRef.current;
     if (!el) return;
 
     const onScroll = () => {
@@ -274,194 +277,205 @@ export default function ProductsPage() {
 
   return (
     <AppFrame>
-      {/* ヘッダー */}
-      <PageHeader
-        title="商品検索"
-        rightSlot={
-          <IconButton
-            onClick={() => {
-              // 認証が未完成なので仮。ログアウト導線だけ置く。
-              // 実装が来たらここで signOut() を呼ぶ。
-              alert("ログアウトは未実装（仮）");
-            }}
-          >
-            <LogOut size={18} />
-          </IconButton>
-        }
-      />
-
-      {/* 本体（スクロール領域） */}
-      <main
-        // ✅ 追加：スクロール位置復元のため ref を付ける
-        ref={(node) => {
-          mainRef.current = node;
-        }}
-        className="flex-1 overflow-y-auto no-scrollbar px-4 pt-4 pb-6 space-y-4"
-      >
-        {/* 検索エリア */}
-        <Card>
-          <div className="flex items-end gap-2">
-            <div className="flex-1">
-              <TextInput
-                placeholder="商品を検索…"
-                value={keyword}
-                onChange={(e) => setKeyword(e.target.value)}
-                onKeyDown={(e) => {
-                  // Enterで検索できると便利
-                  if (e.key === "Enter") doSearch(1, { updateUrl: true, resetScrollTop: true });
-                  // ↑ もしこれで崩れるなら次の1行にしてもOK
-                  // if (e.key === "Enter") doSearch(1)
+      {/* ✅ 新規登録画面と同じ：固定エリア＋「ここだけスクロール」 */}
+      <div className="flex flex-col h-full overflow-hidden">
+        {/* ヘッダー固定 */}
+        <div className="shrink-0">
+          <PageHeader
+            title="商品検索"
+            rightSlot={
+              <IconButton
+                onClick={() => {
+                  // 認証が未完成なので仮。ログアウト導線だけ置く。
+                  // 実装が来たらここで signOut() を呼ぶ。
+                  alert("ログアウトは未実装（仮）");
                 }}
-                rightSlot={
-                  // ✅ 追加：入力クリア（入力も一覧も消して初期状態に戻す）
-                  <button
-                    type="button"
-                    aria-label="入力を消す"
-                    disabled={loading || !keyword.trim()}
-                    onClick={() => {
-                      // コメント：入力を空にする
-                      setKeyword("");
+              >
+                <LogOut size={18} />
+              </IconButton>
+            }
+          />
+        </div>
 
-                      // コメント：検索結果を消して「未検索状態」に戻す
-                      setItems([]);
-                      setTotal(0);
-                      setErrorMsg(null);
-                      setPage(1);
+        {/* 検索エリア固定（stickyにしない） */}
+        <div className="shrink-0 px-4 pt-4">
+          <Card>
+            <div className="flex items-end gap-2">
+              <div className="flex-1">
+                <TextInput
+                  placeholder="商品を検索…"
+                  value={keyword}
+                  onChange={(e) => setKeyword(e.target.value)}
+                  onKeyDown={(e) => {
+                    // Enterで検索できると便利
+                    if (e.key === "Enter") doSearch(1, { updateUrl: true, resetScrollTop: true });
+                  }}
+                  rightSlot={
+                    // ✅ 追加：入力クリア（入力も一覧も消して初期状態に戻す）
+                    <button
+                      type="button"
+                      aria-label="入力を消す"
+                      disabled={loading || !keyword.trim()}
+                      onClick={() => {
+                        // コメント：入力を空にする
+                        setKeyword("");
 
-                      // コメント：URLクエリ保持している場合、URLも初期に戻す
-                      router.replace("/products");
+                        // コメント：検索結果を消して「未検索状態」に戻す
+                        setItems([]);
+                        setTotal(0);
+                        setErrorMsg(null);
+                        setPage(1);
 
-                      // コメント：スクロールも先頭に戻す（main がスクロールコンテナ）
-                      const el = mainRef.current;
-                      if (el) el.scrollTop = 0;
+                        // コメント：URLクエリ保持している場合、URLも初期に戻す
+                        router.replace("/products");
 
-                      // コメント：スクロール復元フラグが残っていると邪魔なので消す
-                      try {
-                        sessionStorage.removeItem("products:restoreScroll");
-                      } catch {
-                        // sessionStorage が使えなくても落とさない
-                      }
-                    }}
-                    className={`p-1 rounded-md ${
-                      loading || !keyword.trim() ? "text-gray-300" : "text-gray-500 active:scale-95"
-                    }`}
-                  >
-                    <X size={18} />
-                  </button>
-                }
+                        // コメント：一覧スクロールも先頭に戻す
+                        const el = listScrollRef.current;
+                        if (el) el.scrollTop = 0;
+
+                        // コメント：スクロール復元フラグが残っていると邪魔なので消す
+                        try {
+                          sessionStorage.removeItem("products:restoreScroll");
+                        } catch {
+                          // sessionStorage が使えなくても落とさない
+                        }
+                      }}
+                      className={`p-1 rounded-md ${
+                        loading || !keyword.trim()
+                          ? "text-gray-300"
+                          : "text-gray-500 active:scale-95"
+                      }`}
+                    >
+                      <X size={18} />
+                    </button>
+                  }
+                />
+              </div>
+
+              {/* 🔍 検索ボタン（虫眼鏡 + 検索）※外枠つき */}
+              <div className="h-10 rounded-xl border border-gray-200 bg-white flex items-center">
+                <IconButton
+                  disabled={loading}
+                  onClick={() => doSearch(1, { updateUrl: true, resetScrollTop: true })}
+                >
+                  <div className="flex items-center gap-1 text-sm font-medium">
+                    <SearchIcon size={16} />
+                    <span>検索</span>
+                  </div>
+                </IconButton>
+              </div>
+            </div>
+
+            {/* プロバイダ切替（将来の拡張点。今は楽天だけ有効） */}
+            <div className="mt-3 flex gap-2">
+              <ProviderChip
+                label="楽天"
+                active={provider === "rakuten"}
+                onClick={() => {
+                  setProvider("rakuten");
+                  // コメント：provider を URL にも残す（検索ボタンを押した時に一緒に反映される）
+                  // ただし、ここで勝手に検索はしない（ユーザーが押した時だけ検索）
+                }}
+              />
+              <ProviderChip
+                label="Amazon"
+                active={provider === "amazon"}
+                onClick={() => setProvider("amazon")}
+                disabled
+              />
+              <ProviderChip
+                label="Yahoo"
+                active={provider === "yahoo"}
+                onClick={() => setProvider("yahoo")}
+                disabled
               />
             </div>
 
-            {/* 🔍 検索ボタン（虫眼鏡 + 検索）※外枠つき */}
-            <div className="h-10 rounded-xl border border-gray-200 bg-white flex items-center">
-              <IconButton
-                disabled={loading}
-                onClick={() => doSearch(1, { updateUrl: true, resetScrollTop: true })}
-              >
-                <div className="flex items-center gap-1 text-sm font-medium">
-                  <SearchIcon size={16} />
-                  <span>検索</span>
-                </div>
-              </IconButton>
-            </div>
-          </div>
+            {errorMsg && <p className="mt-3 text-sm text-red-600">{errorMsg}</p>}
+            {loading && <p className="mt-3 text-sm text-gray-600">検索中…</p>}
+          </Card>
+        </div>
 
-          {/* プロバイダ切替（将来の拡張点。今は楽天だけ有効） */}
-          <div className="mt-3 flex gap-2">
-            <ProviderChip
-              label="楽天"
-              active={provider === "rakuten"}
+        {/* ✅ 追加：固定とスクロールの“境目のすき間”（影がかぶって見えるのを防ぐ） */}
+        <div className="shrink-0 h-3" />
+
+        {/* ✅ ここだけスクロール（復元・保存・no-scrollbarの対象） */}
+        <div
+          ref={(node) => {
+            listScrollRef.current = node;
+          }}
+          className="flex-1 overflow-y-auto overflow-x-hidden no-scrollbar px-4 pt-0 pb-6 space-y-4"
+        >
+          {/* 検索結果一覧 */}
+          {!loading && !errorMsg && items.length === 0 ? (
+            <p className="text-sm text-gray-600 px-1">キーワードを入れて虫眼鏡を押してね</p>
+          ) : null}
+
+          {items.map((item) => (
+            <ProductCard
+              key={`${item.source}:${item.external_product_id}`}
+              item={item}
               onClick={() => {
-                setProvider("rakuten");
-                // コメント：provider を URL にも残す（検索ボタンを押した時に一緒に反映される）
-                // ただし、ここで勝手に検索はしない（ユーザーが押した時だけ検索）
+                // ✅ 詳細に行く直前に「スクロール位置」を保存して、戻ってきたら復元する
+                const q = keyword.trim();
+                if (q) {
+                  saveScroll(q, provider, page);
+                  try {
+                    sessionStorage.setItem(STORAGE_RESTORE_FLAG, "1");
+                  } catch {
+                    // コメント：sessionStorage が使えなくても落とさない
+                  }
+                }
+
+                // ":" などが入っても壊れないように encode してから遷移
+                router.push(`/products/${encodeURIComponent(item.external_product_id)}`);
               }}
             />
-            <ProviderChip
-              label="Amazon"
-              active={provider === "amazon"}
-              onClick={() => setProvider("amazon")}
-              disabled
-            />
-            <ProviderChip
-              label="Yahoo"
-              active={provider === "yahoo"}
-              onClick={() => setProvider("yahoo")}
-              disabled
-            />
-          </div>
+          ))}
 
-          {errorMsg && <p className="mt-3 text-sm text-red-600">{errorMsg}</p>}
-          {loading && <p className="mt-3 text-sm text-gray-600">検索中…</p>}
-        </Card>
+          {/* ページャ */}
+          {items.length > 0 && (
+            <Card>
+              <div className="flex items-center justify-between">
+                <button
+                  type="button"
+                  className={`rounded-xl px-4 py-2 text-sm ${
+                    page <= 1 || loading
+                      ? "bg-gray-100 text-gray-400"
+                      : "bg-white text-gray-700 border"
+                  }`}
+                  disabled={page <= 1 || loading}
+                  onClick={() => doSearch(page - 1, { updateUrl: true, resetScrollTop: true })}
+                >
+                  前へ
+                </button>
 
-        {/* 検索結果一覧 */}
-        {!loading && !errorMsg && items.length === 0 ? (
-          <p className="text-sm text-gray-600 px-1">キーワードを入れて虫眼鏡を押してね</p>
-        ) : null}
+                <div className="text-sm text-gray-700">
+                  {page} / {totalPages}
+                </div>
 
-        {items.map((item) => (
-          <ProductCard
-            key={`${item.source}:${item.external_product_id}`}
-            item={item}
-            onClick={() => {
-              // ✅ 詳細に行く直前に「スクロール位置」を保存して、戻ってきたら復元する
-              const q = keyword.trim();
-              if (q) {
-                saveScroll(q, provider, page);
-                try {
-                  sessionStorage.setItem(STORAGE_RESTORE_FLAG, "1");
-                } catch {
-                  // コメント：sessionStorage が使えなくても落とさない
-                }
-              }
-
-              // ":" などが入っても壊れないように encode してから遷移
-              router.push(`/products/${encodeURIComponent(item.external_product_id)}`);
-            }}
-          />
-        ))}
-
-        {/* ページャ */}
-        {items.length > 0 && (
-          <Card>
-            <div className="flex items-center justify-between">
-              <button
-                type="button"
-                className={`rounded-xl px-4 py-2 text-sm ${
-                  page <= 1 || loading
-                    ? "bg-gray-100 text-gray-400"
-                    : "bg-white text-gray-700 border"
-                }`}
-                disabled={page <= 1 || loading}
-                onClick={() => doSearch(page - 1, { updateUrl: true, resetScrollTop: true })}
-              >
-                前へ
-              </button>
-
-              <div className="text-sm text-gray-700">
-                {page} / {totalPages}
+                <button
+                  type="button"
+                  className={`rounded-xl px-4 py-2 text-sm ${
+                    page >= totalPages || loading
+                      ? "bg-gray-100 text-gray-400"
+                      : "bg-white text-gray-700 border"
+                  }`}
+                  disabled={page >= totalPages || loading}
+                  onClick={() => doSearch(page + 1, { updateUrl: true, resetScrollTop: true })}
+                >
+                  次へ
+                </button>
               </div>
+            </Card>
+          )}
+        </div>
 
-              <button
-                type="button"
-                className={`rounded-xl px-4 py-2 text-sm ${
-                  page >= totalPages || loading
-                    ? "bg-gray-100 text-gray-400"
-                    : "bg-white text-gray-700 border"
-                }`}
-                disabled={page >= totalPages || loading}
-                onClick={() => doSearch(page + 1, { updateUrl: true, resetScrollTop: true })}
-              >
-                次へ
-              </button>
-            </div>
-          </Card>
-        )}
-      </main>
-
-      {/* 下タブ */}
-      <BottomTab />
+        {/* 下タブ固定 */}
+        <div className="shrink-0">
+          <BottomTab />
+        </div>
+      </div>
     </AppFrame>
   );
 }
