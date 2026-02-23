@@ -203,7 +203,7 @@ def test_deleted_cannot_be_purchase_intent(service: KeepService, monkeypatch: py
     with pytest.raises(KeepValidationError) as e:
         service.request_purchase_intent(keep_id=keep.id, user_id="user-1")
 
-    assert "invalid_status_transition" in str(e.value)
+    assert "Invalid transition" in str(e.value)
 
 
 def test_redirected_is_terminal_state(service: KeepService, monkeypatch: pytest.MonkeyPatch):
@@ -221,12 +221,12 @@ def test_redirected_is_terminal_state(service: KeepService, monkeypatch: pytest.
     # redirected は delete 不可
     with pytest.raises(KeepValidationError) as e:
         service.delete_keep(keep_id=keep.id, user_id="user-1")
-    assert "invalid_status_transition" in str(e.value)
+    assert "Invalid transition" in str(e.value)
 
     # redirected → purchase_intent も不可
     with pytest.raises(KeepValidationError) as e2:
         service.request_purchase_intent(keep_id=keep.id, user_id="user-1")
-    assert "invalid_status_transition" in str(e2.value)
+    assert "Invalid transition" in str(e2.value)
 
 
 def test_create_keep_writes_created_event(service: KeepService, repos):

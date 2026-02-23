@@ -42,10 +42,29 @@ class KeepService:
     """
     Keep機能の業務ロジックを一元管理するService（SSOT）
     """
-
+    # ==============================
+    # 設定
+    # ==============================
     # API/要件の選択肢に合わせて「許可するキープ時間」を固定
     # （必要なら config/settings に移してもOK）
     ALLOWED_KEEP_DURATION_HOURS: set[int] = {24, 72, 192, 336}
+
+    # ★ 追加：状態遷移マッピング
+    ALLOWED_TRANSITIONS = {
+        "keeping": {"purchase_intent", "deleted"},
+        "purchase_intent": {"redirected", "deleted"},
+        "redirected": set(),  # 最終状態
+        "deleted": set(),     # 最終状態
+    }
+
+    # ★ 追加：遷移バリデーション共通化
+    def _validate_transition(self, current_status: str, next_status: str):
+        if next_status not in self.ALLOWED_TRANSITIONS.get(current_status, set()):
+            raise KeepValidationError(
+                f"Invalid transition: {current_status} -> {next_status}"
+            )
+
+    # ==============================
 
     def __init__(self, keep_repo, keep_event_repo):
         self.keep_repo = keep_repo
@@ -155,10 +174,8 @@ class KeepService:
         if keep.status == "deleted":
             return keep_id
         
-        # --- status guard ---
-        # 仕様：redirected は最終状態 → 削除不可
-        if keep.status == "redirected":
-            raise KeepValidationError("invalid_status_transition")
+        # ★ 修正：個別ガード削除 → 共通遷移チェックへ
+        self._validate_transition(keep.status, "deleted")
 
         # --- update ---
         now = datetime.now(timezone.utc)
@@ -207,13 +224,9 @@ class KeepService:
         if keep is None:
             raise KeepValidationError("keep not found")
         
-        # --- status guard ---
-        # deleted / redirected は最終状態なので purchase_intent は不可
-        if keep.status in {"deleted", "redirected"}:
-            raise KeepValidationError("invalid_status_transition")
-        
-        # --- 期限前ガード ---
         now = datetime.now(timezone.utc)
+
+        # 期限ロック
         if now < keep.keep_until:
             # NOTE: ここはAPI層で 403 LockedResponse に変換される想定
             # （KeepValidationError をそのまま使うなら、例外→HTTPのマッピングで 403 を返す)
@@ -221,12 +234,14 @@ class KeepService:
                 "keep_locked",
                 keep_until=keep.keep_until,
             )
-        
+
         # --- idempotency（すでに purchase_intent 済み） ---
         if keep.status == "purchase_intent":
             return keep
         
-        # --- status 遷移 ---
+        # ★ 修正：個別ガード削除 → 共通遷移チェックへ
+        self._validate_transition(keep.status, "purchase_intent")
+        
         self.keep_repo.update_status(
             keep_id=keep.id,
             status="purchase_intent",
@@ -319,10 +334,9 @@ class KeepService:
         if keep.status == "redirected":
             return keep
         
-        # --- status guard ---
-        if keep.status != "purchase_intent":
-            raise KeepValidationError("invalid_status_transition")
-        
+        # ★ 修正：個別ガード削除 → 共通遷移チェックへ
+        self._validate_transition(keep.status, "redirected")
+
         # --- update ---
         now = datetime.now(timezone.utc)
 
