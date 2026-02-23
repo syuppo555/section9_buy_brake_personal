@@ -80,7 +80,7 @@ export default function HistoryPage() {
       <div className="flex h-full flex-col">
         <PageHeader title="守った履歴" />
 
-        <main className="flex-1 overflow-y-auto px-4 py-4">
+        <main className="flex-1 overflow-y-auto no-scrollbar px-4 py-4">
           <div className="space-y-4">
             {/* カード①：累計貯金額の推移（折れ線） */}
             <Card className="border border-purple-200">
