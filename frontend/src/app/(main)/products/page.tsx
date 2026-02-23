@@ -396,12 +396,15 @@ export default function ProductsPage() {
           </Card>
         </div>
 
+        {/* ✅ 追加：固定とスクロールの“境目のすき間”（影がかぶって見えるのを防ぐ） */}
+        <div className="shrink-0 h-3" />
+
         {/* ✅ ここだけスクロール（復元・保存・no-scrollbarの対象） */}
         <div
           ref={(node) => {
             listScrollRef.current = node;
           }}
-          className="flex-1 overflow-y-auto overflow-x-hidden no-scrollbar px-4 pt-4 pb-6 space-y-4"
+          className="flex-1 overflow-y-auto overflow-x-hidden no-scrollbar px-4 pt-0 pb-6 space-y-4"
         >
           {/* 検索結果一覧 */}
           {!loading && !errorMsg && items.length === 0 ? (
