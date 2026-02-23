@@ -1,4 +1,4 @@
-// frontend/src/features/keep/encourage/EncourageContent.tsx
+//frontend/src/features/keep/encourage/EncourageContent.tsx
 "use client";
 
 import { useEffect, useState } from "react";
@@ -6,11 +6,74 @@ import Card from "@/components/ui/Card";
 import OutlineButton from "@/components/ui/OutlineButton";
 import PrimaryButton from "@/components/ui/PrimaryButton";
 import { postLlmEncourage } from "@/features/keep/api";
+import { apiGet } from "@/lib/api"; // ★追加
 
-type LlmEncourageResponse = {
-  tone: string;
-  message: string;
+type PiggybankTier = "black" | "pink" | "silver" | "gold";
+
+type EncourageStatsPayload = {
+  piggybank_tier: PiggybankTier;
+  deleted_count: number;
+  deleted_amount_yen: number;
 };
+
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return typeof v === "object" && v !== null;
+}
+
+function isPiggybankTier(v: unknown): v is PiggybankTier {
+  return v === "black" || v === "pink" || v === "silver" || v === "gold";
+}
+
+function toNumberOrNull(v: unknown): number | null {
+  if (typeof v === "number" && Number.isFinite(v)) return v;
+  if (typeof v === "string") {
+    const n = Number(v);
+    if (Number.isFinite(n)) return n;
+  }
+  return null;
+}
+
+function extractStats(data: unknown): EncourageStatsPayload | null {
+  if (!isRecord(data)) return null;
+
+  const candidates: unknown[] = [data, data["summary"], data["stats"]];
+  for (const c of candidates) {
+    if (!isRecord(c)) continue;
+
+    const tier = c["piggybank_tier"];
+    const deletedCount = c["deleted_count"];
+    const deletedAmount = c["deleted_amount_yen"];
+
+    if (!isPiggybankTier(tier)) continue;
+
+    const dc = toNumberOrNull(deletedCount);
+    const da = toNumberOrNull(deletedAmount);
+    if (dc == null || da == null) continue;
+
+    return {
+      piggybank_tier: tier,
+      deleted_count: dc,
+      deleted_amount_yen: da,
+    };
+  }
+
+  return null;
+}
+
+async function fetchEncourageStats(): Promise<EncourageStatsPayload> {
+  try {
+    const stats = await apiGet<unknown>("/api/v1/stats/summary");
+    return (
+      extractStats(stats) ?? {
+        piggybank_tier: "black",
+        deleted_count: 0,
+        deleted_amount_yen: 0,
+      }
+    );
+  } catch {
+    return { piggybank_tier: "black", deleted_count: 0, deleted_amount_yen: 0 };
+  }
+}
 
 export default function EncourageContent({
   priceYen,
@@ -35,7 +98,8 @@ export default function EncourageContent({
       try {
         setLoading(true);
 
-        const res = (await postLlmEncourage(keepId)) as LlmEncourageResponse;
+        const stats = await fetchEncourageStats(); // ★追加
+        const res = await postLlmEncourage(keepId, stats);
 
         if (!cancelled) {
           setMessage(res.message);

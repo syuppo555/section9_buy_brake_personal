@@ -5,6 +5,11 @@ import { apiDelete, apiPost } from "@/lib/api";
 
 type PiggybankTier = "black" | "pink" | "silver" | "gold";
 
+type LlmEncourageResponse = {
+  tone: string;
+  message: string;
+};
+
 // LLM Encourage（削除後の称賛メッセージ取得）
 export async function postLlmEncourage(
   keepId: string,
@@ -14,7 +19,7 @@ export async function postLlmEncourage(
     deleted_amount_yen: number;
   },
 ) {
-  return apiPost("/api/v1/llm/encourage", {
+  return apiPost<LlmEncourageResponse>("/api/v1/llm/encourage", {
     keep_id: keepId,
     stats,
   });
