@@ -5,10 +5,26 @@ import { apiDelete, apiPost } from "@/lib/api";
 
 type PiggybankTier = "black" | "pink" | "silver" | "gold";
 
+type LlmConfirmResponse = {
+  message: string;
+};
+
 type LlmEncourageResponse = {
   tone: string;
   message: string;
 };
+
+/**
+ * -----------------------------
+ * LLM Confirm（購入前問いかけ）
+ * -----------------------------
+ */
+export async function postLlmConfirm(keepId: string, stage: 1 | 2) {
+  return apiPost<LlmConfirmResponse>("/api/v1/llm/confirm", {
+    keep_id: keepId,
+    stage,
+  });
+}
 
 // LLM Encourage（削除後の称賛メッセージ取得）
 export async function postLlmEncourage(
