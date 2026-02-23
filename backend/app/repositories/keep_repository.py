@@ -85,7 +85,6 @@ class KeepRepository:
             .filter(
                 Keep.id == keep_id,
                 Keep.user_id == user_id,
-                Keep.status != KEEP_STATUS_DELETED,
             )
             .first()
         )
