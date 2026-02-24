@@ -13,6 +13,9 @@ import { getProductDetail } from "@/features/discovery/api";
 import type { ProductDetail } from "@/features/discovery/types";
 import { waitForAuthReady } from "@/lib/firebase/client";
 
+// ✅ 追加：表示前整形（高画質URL / description整形）
+import { formatDescription, formatImageUrlForDisplay } from "@/features/discovery/utils";
+
 // ✅ 既存：Keepフォーム（Client Component）
 import KeepForm from "./KeepForm";
 
@@ -25,19 +28,19 @@ export default function ProductDetailClient({ externalProductId }: Props) {
 
   // ✅ 画面状態
   const [product, setProduct] = useState<ProductDetail | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState<boolean>(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // ✅ 追加：左上「戻る」を押したら、ひとつ前の画面（検索結果）へ戻す
   // コメント：検索条件・スクロール位置を保ちやすい（履歴で戻るため）
-  const handleBack = () => {
+  const handleBack = (): void => {
     router.back();
   };
 
   useEffect(() => {
-    let alive = true;
+    let alive: boolean = true;
 
-    const run = async () => {
+    const run = async (): Promise<void> => {
       setLoading(true);
       setErrorMsg(null);
 
@@ -45,12 +48,12 @@ export default function ProductDetailClient({ externalProductId }: Props) {
         // ✅ 認証必須APIを叩く前に、Firebaseのログイン状態が確定するまで待つ
         await waitForAuthReady();
 
-        const p = await getProductDetail(externalProductId);
+        const p: ProductDetail = await getProductDetail(externalProductId);
         if (!alive) return;
         setProduct(p);
-      } catch (e) {
+      } catch (e: unknown) {
         if (!alive) return;
-        const msg = e instanceof Error ? e.message : "不明なエラー";
+        const msg: string = e instanceof Error ? e.message : "不明なエラー";
         setErrorMsg(msg);
         setProduct(null);
       } finally {
@@ -60,12 +63,24 @@ export default function ProductDetailClient({ externalProductId }: Props) {
 
     run();
 
-    return () => {
+    return (): void => {
       alive = false;
     };
   }, [externalProductId]);
 
-  const mainImage = useMemo(() => product?.image_urls?.[0] ?? null, [product]);
+  // ✅ 画像（1枚目）を「表示前に」高画質化して使う
+  const mainImage: string | null = useMemo(() => {
+    const raw: string | null = product?.image_urls?.[0] ?? null;
+    if (!raw) return null;
+    const source: string = product?.source ?? "unknown";
+    return formatImageUrlForDisplay(raw, source);
+  }, [product]);
+
+  // ✅ description を「安全にテキスト化して」読みやすく整形する
+  const formattedDescription: string | null = useMemo(() => {
+    const source: string = product?.source ?? "unknown";
+    return formatDescription(product?.description ?? null, source);
+  }, [product]);
 
   // ✅ ローディング
   if (loading) {
@@ -138,7 +153,7 @@ export default function ProductDetailClient({ externalProductId }: Props) {
               ¥{product.price_yen.toLocaleString()}
             </p>
 
-            {/* ✅ Keepフォーム */}
+            {/* ✅ Keepフォーム（画像URLも高画質版を渡す） */}
             <KeepForm
               source={product.source}
               external_product_id={product.external_product_id}
@@ -149,9 +164,9 @@ export default function ProductDetailClient({ externalProductId }: Props) {
               shop_name={product.shop_name}
             />
 
-            {product.description ? (
+            {formattedDescription ? (
               <p className="pt-2 text-sm text-gray-700 whitespace-pre-wrap">
-                {product.description}
+                {formattedDescription}
               </p>
             ) : null}
           </div>
