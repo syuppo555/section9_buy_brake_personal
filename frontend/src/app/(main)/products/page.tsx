@@ -6,26 +6,28 @@
 
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import AppFrame from "@/components/ui/AppFrame";
-import PageHeader from "@/components/ui/PageHeader";
 import BottomTab from "@/components/ui/BottomTab";
 import Card from "@/components/ui/Card";
-import TextInput from "@/components/ui/TextInput";
 import IconButton from "@/components/ui/IconButton";
+import LogoutButton from "@/components/ui/LogoutButton"; // ✅ 追加
+import PageHeader from "@/components/ui/PageHeader";
+import TextInput from "@/components/ui/TextInput";
 
-import { truncateText } from "@/lib/text";
 import { PRODUCT_NAME_MAX_LENGTH } from "@/constants/ui";
+import { truncateText } from "@/lib/text";
 
+import { ApiError } from "@/lib/api";
 import { waitForAuthReady } from "@/lib/firebase/client";
 
 import { searchProducts } from "@/features/discovery/api";
 import type { ProductSummary } from "@/features/discovery/types";
 
-import { LogOut, Search as SearchIcon, X } from "lucide-react";
+import { Search as SearchIcon, X } from "lucide-react";
 
 type Provider = "rakuten" | "amazon" | "yahoo";
 
@@ -198,15 +200,19 @@ export default function ProductsPage() {
           if (el) el.scrollTop = 0;
         }
       } catch (e) {
-        const message = e instanceof Error ? e.message : "不明なエラー";
-        setErrorMsg(message);
+        if (e instanceof ApiError && e.status === 401) {
+          router.replace("/login");
+          return;
+        }
+
+        setErrorMsg("検索に失敗しました。時間をおいて再試行してください。");
         setItems([]);
         setTotal(0);
       } finally {
         setLoading(false);
       }
     },
-    [keyword, provider, pageSize, pushQuery],
+    [keyword, provider, pageSize, pushQuery, router],
   );
 
   // ==============================
@@ -281,20 +287,7 @@ export default function ProductsPage() {
       <div className="flex flex-col h-full overflow-hidden">
         {/* ヘッダー固定 */}
         <div className="shrink-0">
-          <PageHeader
-            title="商品検索"
-            rightSlot={
-              <IconButton
-                onClick={() => {
-                  // 認証が未完成なので仮。ログアウト導線だけ置く。
-                  // 実装が来たらここで signOut() を呼ぶ。
-                  alert("ログアウトは未実装（仮）");
-                }}
-              >
-                <LogOut size={18} />
-              </IconButton>
-            }
-          />
+          <PageHeader title="商品検索" rightSlot={<LogoutButton />} />
         </div>
 
         {/* 検索エリア固定（stickyにしない） */}
