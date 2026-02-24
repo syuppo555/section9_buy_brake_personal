@@ -1,9 +1,8 @@
 // frontend/src/features/keep/components/KeepCard.tsx
-import { useRouter } from "next/navigation";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 
 import Card from "@/components/ui/Card";
-import OutlineButton from "@/components/ui/OutlineButton";
 import { PRODUCT_NAME_MAX_LENGTH } from "@/constants/ui";
 import { truncateText } from "@/lib/text";
 import { ShoppingBag, Trash2 } from "lucide-react";
@@ -84,24 +83,48 @@ export function KeepCard({ keep, onDelete }: Props) {
           <KeepTimer remainingSeconds={keep.remaining_seconds} />
 
           {/* ボタン群 */}
-          <div className="mt-2 flex gap-2">
+          <div className="mt-3 flex gap-3">
             {/* 購入する */}
             {keep.status === "keeping" && (
-              <OutlineButton onClick={handlePurchaseClick} disabled={!isAfterKeepUntil}>
-                <div className="flex items-center gap-1 whitespace-nowrap text-purple-600">
-                  <ShoppingBag size={16} />
-                  <span>購入する</span>
-                </div>
-              </OutlineButton>
+              <button
+                onClick={handlePurchaseClick}
+                disabled={!isAfterKeepUntil}
+                className={`
+                  flex-1
+                  flex items-center justify-center gap-2
+                  px-4 py-3
+                  rounded-lg
+                  text-sm font-semibold
+                  transition
+                  ${
+                    isAfterKeepUntil
+                      ? "bg-blue-600 text-white hover:bg-blue-700"
+                      : "bg-gray-300 text-white cursor-not-allowed"
+                  }
+                `}
+              >
+                <ShoppingBag size={16} />
+                購入する
+              </button>
             )}
 
             {/* リリース */}
-            <OutlineButton onClick={handleReleaseClick}>
-              <div className="flex items-center gap-1 text-red-500">
-                <Trash2 size={16} />
-                <span>リリース</span>
-              </div>
-            </OutlineButton>
+            <button
+              onClick={handleReleaseClick}
+              className="
+                flex-1
+                flex items-center justify-center gap-2
+                px-4 py-3
+                rounded-lg
+                text-sm font-semibold
+                bg-purple-600 text-white
+                hover:bg-purple-700
+                shadow-sm
+              "
+            >
+              <Trash2 size={16} />
+              リリース
+            </button>
           </div>
         </div>
       </div>
