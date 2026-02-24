@@ -41,7 +41,7 @@ export default function ConfirmContent({
 }: {
   keep: Keep;
   onConfirmSuccess: () => void;
-  onCancel: (priceYen: number) => void;
+  onCancel: () => void;
   onDelete: (id: string) => Promise<void>;
 }) {
   // ✅ StrictMode等での二重送信を防ぐ
@@ -77,7 +77,7 @@ export default function ConfirmContent({
 
     const fetchLlm = async () => {
       try {
-        const res = await postLlmConfirm(keep.id);
+        const res = await postLlmConfirm(keep.id, 1);
         if (!ignore) {
           setLlmTone(res.tone);
           setLlmMessage(res.message);
@@ -135,7 +135,7 @@ export default function ConfirmContent({
 
     try {
       await onDelete(keep.id);
-      onCancel(keep.price_yen);
+      onCancel();
     } finally {
       noInFlightRef.current = false;
     }
@@ -164,8 +164,8 @@ export default function ConfirmContent({
           </div>
         </div>
 
-        <PrimaryButton onClick={handleYes}>はい</PrimaryButton>
-        <OutlineButton onClick={handleNo}>いいえ</OutlineButton>
+        <PrimaryButton onClick={handleNo}>いいえ</PrimaryButton>
+        <OutlineButton onClick={handleYes}>はい</OutlineButton>
       </div>
     </Card>
   );
