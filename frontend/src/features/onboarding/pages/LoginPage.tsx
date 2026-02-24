@@ -14,9 +14,34 @@ import { apiGet } from "@/lib/api";
 
 import Image from "next/image";
 
+function toLoginErrorMessage(error: unknown): string {
+  if (typeof error === "object" && error !== null && "code" in error) {
+    const code = (error as { code?: string }).code;
+
+    switch (code) {
+      case "auth/user-not-found":
+        return "ユーザーが見つかりません。";
+      case "auth/wrong-password":
+        return "パスワードが間違っています。";
+      case "auth/invalid-email":
+        return "メールアドレスの形式が正しくありません。";
+      case "auth/invalid-credential":
+        return "メールアドレスまたはパスワードが正しくありません。";
+      case "auth/too-many-requests":
+        return "試行回数が多すぎます。しばらくしてからお試しください。";
+      case "auth/network-request-failed":
+        return "ネットワークエラーが発生しました。通信環境をご確認ください。";
+      default:
+        return "ログインに失敗しました。";
+    }
+  }
+
+  return "ログインに失敗しました。";
+}
+
 export default function LoginPage() {
   const router = useRouter();
-  const { signInWithEmail, getIdToken } = useAuth();
+  const { signInWithEmail } = useAuth();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -40,8 +65,7 @@ export default function LoginPage() {
       // 3️⃣ 成功 → 次ページへ
       router.push("/products");
     } catch (e) {
-      const msg = e instanceof Error ? e.message : "Unknown error";
-      setError(msg);
+      setError(toLoginErrorMessage(e));
     } finally {
       setLoading(false);
     }
