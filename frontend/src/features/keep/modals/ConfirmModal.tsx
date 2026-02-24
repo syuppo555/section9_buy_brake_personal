@@ -1,4 +1,4 @@
-//frontend/src/features/keep/modals/ConfirmModal.tsx
+// frontend/src/features/keep/modals/ConfirmModal.tsx
 "use client";
 
 import ConfirmContent from "@/features/keep/confirm/ConfirmContent";
@@ -25,12 +25,19 @@ export default function ConfirmModal({
       />
 
       {/* モーダル本体（中央） */}
-      <div className="relative w-full max-w-md mx-4 p-4">
+      <div className="relative mx-4 w-full max-w-md p-4">
         <ConfirmContent
           keep={keep}
           onDelete={onDelete}
           onConfirmSuccess={() => router.replace("/keeps")}
-          onCancel={(price) => router.replace(`/keeps?modal=encourage&priceYen=${price}`)}
+          onCancel={() => {
+            const params = new URLSearchParams({
+              modal: "encourage",
+              keepId: keep.id,
+              priceYen: String(keep.price_yen),
+            });
+            router.replace(`/keeps?${params.toString()}`);
+          }}
         />
       </div>
     </div>

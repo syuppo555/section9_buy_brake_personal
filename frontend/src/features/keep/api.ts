@@ -5,12 +5,15 @@ import { apiDelete, apiPost } from "@/lib/api";
 
 type PiggybankTier = "black" | "pink" | "silver" | "gold";
 
+export type LlmTone = "light" | "gentle" | "coach" | "stop";
+
 type LlmConfirmResponse = {
+  tone: LlmTone;
   message: string;
 };
 
 type LlmEncourageResponse = {
-  tone: string;
+  tone: LlmTone;
   message: string;
 };
 
