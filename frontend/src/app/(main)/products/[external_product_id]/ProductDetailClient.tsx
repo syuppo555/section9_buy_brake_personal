@@ -54,6 +54,9 @@ export default function ProductDetailClient({ externalProductId }: Props) {
   const startXRef = useRef<number>(0);
   const startScrollLeftRef = useRef<number>(0);
 
+  // ✅ 追加：左右ボタンで移動中かどうか（連打で暴れないようにする）
+  const isNavAnimatingRef = useRef<boolean>(false);
+
   // ✅ 戻る
   const handleBack = (): void => {
     router.back();
@@ -180,6 +183,37 @@ export default function ProductDetailClient({ externalProductId }: Props) {
     });
   };
 
+  // ✅ 追加：左右ボタンで移動（前/次）
+  const goToPrev = (): void => {
+    if (!carouselRef.current) return;
+    if (displayImages.length <= 1) return;
+    if (isNavAnimatingRef.current) return;
+
+    const nextIndex: number = selectedImageIndex <= 0 ? 0 : selectedImageIndex - 1;
+    isNavAnimatingRef.current = true;
+    scrollToIndex(nextIndex);
+
+    // ✅ smooth が終わるタイミングは取得しづらいので短くロック（安全側）
+    window.setTimeout(() => {
+      isNavAnimatingRef.current = false;
+    }, 350);
+  };
+
+  const goToNext = (): void => {
+    if (!carouselRef.current) return;
+    if (displayImages.length <= 1) return;
+    if (isNavAnimatingRef.current) return;
+
+    const last: number = displayImages.length - 1;
+    const nextIndex: number = selectedImageIndex >= last ? last : selectedImageIndex + 1;
+    isNavAnimatingRef.current = true;
+    scrollToIndex(nextIndex);
+
+    window.setTimeout(() => {
+      isNavAnimatingRef.current = false;
+    }, 350);
+  };
+
   // ✅ PC：マウスで「掴んでドラッグ」できるようにする
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>): void => {
     // ✅ マウスのときだけ有効（スマホは素のスワイプでOK）
@@ -205,7 +239,6 @@ export default function ProductDetailClient({ externalProductId }: Props) {
     e.preventDefault();
 
     const dx: number = e.clientX - startXRef.current;
-    // ✅ 右へドラッグしたら左へ戻る、左へドラッグしたら右へ進む
     carouselRef.current.scrollLeft = startScrollLeftRef.current - dx;
   };
 
@@ -213,10 +246,8 @@ export default function ProductDetailClient({ externalProductId }: Props) {
     if (e.pointerType !== "mouse") return;
     if (!carouselRef.current) return;
 
-    // ✅ 掴み状態解除
     isPointerDownRef.current = false;
 
-    // ✅ キャプチャ解除
     try {
       carouselRef.current.releasePointerCapture(e.pointerId);
     } catch {
@@ -228,6 +259,7 @@ export default function ProductDetailClient({ externalProductId }: Props) {
   if (loading) {
     return (
       <AppFrame>
+        {/* ✅ PageHeader 側に onBack を追加済みなら、ここで戻るが効く */}
         <PageHeader title="" onBack={handleBack} />
         <main className="flex-1 overflow-y-auto no-scrollbar px-4 pt-4 pb-6">
           <Card>
@@ -270,57 +302,96 @@ export default function ProductDetailClient({ externalProductId }: Props) {
           <div className="rounded-2xl overflow-hidden bg-gray-100">
             <div className="relative aspect-square">
               {displayImages.length > 0 ? (
-                <div
-                  ref={carouselRef}
-                  onScroll={handleCarouselScroll}
-                  // ✅ PCマウスドラッグ対応
-                  onPointerDown={handlePointerDown}
-                  onPointerMove={handlePointerMove}
-                  onPointerUp={endPointerDrag}
-                  onPointerCancel={endPointerDrag}
-                  className={[
-                    "absolute inset-0 flex overflow-x-auto",
-                    "snap-x snap-mandatory",
-                    "no-scrollbar",
-                    // ✅ PCで「掴んで動かす」感じのカーソル
-                    "cursor-grab active:cursor-grabbing",
-                    // ✅ 文字選択やドラッグっぽさを減らす
-                    "select-none",
-                  ].join(" ")}
-                >
-                  {displayImages.map((img: DisplayImage, idx: number) => {
-                    const isBroken: boolean = brokenImageIndexes[idx] === true;
-                    const src: string = isBroken ? img.raw : img.hi;
+                <>
+                  <div
+                    ref={carouselRef}
+                    onScroll={handleCarouselScroll}
+                    // ✅ PCマウスドラッグ対応
+                    onPointerDown={handlePointerDown}
+                    onPointerMove={handlePointerMove}
+                    onPointerUp={endPointerDrag}
+                    onPointerCancel={endPointerDrag}
+                    className={[
+                      "absolute inset-0 flex overflow-x-auto",
+                      "snap-x snap-mandatory",
+                      "no-scrollbar",
+                      // ✅ PCで「掴んで動かす」感じのカーソル
+                      "cursor-grab active:cursor-grabbing",
+                      // ✅ 文字選択やドラッグっぽさを減らす
+                      "select-none",
+                    ].join(" ")}
+                  >
+                    {displayImages.map((img: DisplayImage, idx: number) => {
+                      const isBroken: boolean = brokenImageIndexes[idx] === true;
+                      const src: string = isBroken ? img.raw : img.hi;
 
-                    return (
-                      <div
-                        key={`${img.raw}-${idx}`}
-                        // ✅ 追加：ドラッグで外に出ないようにする
-                        onDragStart={(e) => e.preventDefault()}
-                        className="relative aspect-square w-full shrink-0 snap-center select-none"
+                      return (
+                        <div
+                          key={`${img.raw}-${idx}`}
+                          // ✅ 追加：ドラッグで外に出ないようにする
+                          onDragStart={(e) => e.preventDefault()}
+                          className="relative aspect-square w-full shrink-0 snap-center select-none"
+                        >
+                          <Image
+                            src={src}
+                            alt={product.product_name}
+                            fill
+                            className="object-cover select-none"
+                            unoptimized
+                            // ✅ 追加：画像そのものをドラッグ不可にする
+                            draggable={false}
+                            // ✅ 追加：Chrome/Safariで画像が掴めるのを抑止
+                            style={{ WebkitUserDrag: "none", userSelect: "none" } as CSSProperties}
+                            onError={() => {
+                              // ✅ 高画質が失敗したら、そのindexだけ元URLへ戻す
+                              setBrokenImageIndexes((prev: Record<number, boolean>) => ({
+                                ...prev,
+                                [idx]: true,
+                              }));
+                            }}
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* ✅ 追加：左右ボタン（画像の上に重ねる） */}
+                  {displayImages.length > 1 ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={goToPrev}
+                        aria-label="前の画像へ"
+                        className={[
+                          "absolute left-2 top-1/2 -translate-y-1/2",
+                          "h-10 w-10 rounded-full",
+                          "bg-white/80 backdrop-blur",
+                          "shadow",
+                          "flex items-center justify-center",
+                          "active:scale-95",
+                        ].join(" ")}
                       >
-                        <Image
-                          src={src}
-                          alt={product.product_name}
-                          fill
-                          className="object-cover select-none"
-                          unoptimized
-                          // ✅ 追加：画像そのものをドラッグ不可にする
-                          draggable={false}
-                          // ✅ 追加：Chrome/Safariで画像が掴めるのを抑止
-                          style={{ WebkitUserDrag: "none", userSelect: "none" } as CSSProperties}
-                          onError={() => {
-                            // ✅ 高画質が失敗したら、そのindexだけ元URLへ戻す
-                            setBrokenImageIndexes((prev: Record<number, boolean>) => ({
-                              ...prev,
-                              [idx]: true,
-                            }));
-                          }}
-                        />
-                      </div>
-                    );
-                  })}
-                </div>
+                        <span className="text-lg font-bold text-gray-700">‹</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={goToNext}
+                        aria-label="次の画像へ"
+                        className={[
+                          "absolute right-2 top-1/2 -translate-y-1/2",
+                          "h-10 w-10 rounded-full",
+                          "bg-white/80 backdrop-blur",
+                          "shadow",
+                          "flex items-center justify-center",
+                          "active:scale-95",
+                        ].join(" ")}
+                      >
+                        <span className="text-lg font-bold text-gray-700">›</span>
+                      </button>
+                    </>
+                  ) : null}
+                </>
               ) : (
                 <div className="absolute inset-0 flex items-center justify-center text-sm text-gray-400">
                   画像なし
@@ -350,7 +421,7 @@ export default function ProductDetailClient({ externalProductId }: Props) {
                     >
                       <div className="relative h-16 w-16 bg-gray-100">
                         <Image
-                          // ✅ サムネは raw を使う（ここで高画質URLを叩かないので404が減る）
+                          // ✅ サムネは raw（ここで高画質URLを叩かない）
                           src={img.raw}
                           alt={`${product.product_name} サムネ ${idx + 1}`}
                           fill
@@ -369,13 +440,15 @@ export default function ProductDetailClient({ externalProductId }: Props) {
 
           {/* テキスト */}
           <div className="mt-4 space-y-2">
-            <p className="text-xl font-semibold text-purple-700">{product.product_name}</p>
+            {/* ✅ 改善：商品名を一回り小さく（text-xl → text-lg） */}
+            <p className="text-lg font-semibold text-purple-700">{product.product_name}</p>
 
             {product.shop_name ? (
               <p className="text-sm text-gray-600">{product.shop_name}</p>
             ) : null}
 
-            <p className="text-2xl font-bold text-purple-700">
+            {/* ✅ 改善：価格を一回り小さく（text-2xl → text-xl） */}
+            <p className="text-xl font-bold text-purple-700">
               ¥{product.price_yen.toLocaleString()}
             </p>
 
