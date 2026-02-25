@@ -1,7 +1,8 @@
 // frontend/src/app/(main)/products/[external_product_id]/ProductDetailClient.tsx
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { CSSProperties } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation"; // ✅ 追加：戻る操作に使う
 
@@ -23,6 +24,13 @@ type Props = {
   externalProductId: string;
 };
 
+type DisplayImage = {
+  // ✅ 元URL（失敗時のフォールバック用）
+  raw: string;
+  // ✅ 高画質化URL（通常はこちらを使う）
+  hi: string;
+};
+
 export default function ProductDetailClient({ externalProductId }: Props) {
   const router = useRouter(); // ✅ 追加
 
@@ -31,8 +39,22 @@ export default function ProductDetailClient({ externalProductId }: Props) {
   const [loading, setLoading] = useState<boolean>(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // ✅ 追加：左上「戻る」を押したら、ひとつ前の画面（検索結果）へ戻す
-  // コメント：検索条件・スクロール位置を保ちやすい（履歴で戻るため）
+  // ✅ 今表示している画像の番号
+  const [selectedImageIndex, setSelectedImageIndex] = useState<number>(0);
+
+  // ✅ 高画質URLが404などで失敗したら、そのindexだけ元URLへ戻す
+  const [brokenImageIndexes, setBrokenImageIndexes] = useState<Record<number, boolean>>({});
+
+  // ✅ メイン画像の横スワイプ用
+  const carouselRef = useRef<HTMLDivElement | null>(null);
+  const rafIdRef = useRef<number | null>(null);
+
+  // ✅ PCマウスドラッグ用（掴んで横スクロール）
+  const isPointerDownRef = useRef<boolean>(false);
+  const startXRef = useRef<number>(0);
+  const startScrollLeftRef = useRef<number>(0);
+
+  // ✅ 戻る
   const handleBack = (): void => {
     router.back();
   };
@@ -45,12 +67,22 @@ export default function ProductDetailClient({ externalProductId }: Props) {
       setErrorMsg(null);
 
       try {
-        // ✅ 認証必須APIを叩く前に、Firebaseのログイン状態が確定するまで待つ
         await waitForAuthReady();
 
         const p: ProductDetail = await getProductDetail(externalProductId);
         if (!alive) return;
+
         setProduct(p);
+
+        // ✅ 商品が変わったら初期化
+        setSelectedImageIndex(0);
+        setBrokenImageIndexes({});
+
+        // ✅ スクロール位置も先頭へ
+        requestAnimationFrame(() => {
+          if (!carouselRef.current) return;
+          carouselRef.current.scrollTo({ left: 0, behavior: "auto" });
+        });
       } catch (e: unknown) {
         if (!alive) return;
         const msg: string = e instanceof Error ? e.message : "不明なエラー";
@@ -65,28 +97,137 @@ export default function ProductDetailClient({ externalProductId }: Props) {
 
     return (): void => {
       alive = false;
+      if (rafIdRef.current !== null) {
+        cancelAnimationFrame(rafIdRef.current);
+        rafIdRef.current = null;
+      }
     };
   }, [externalProductId]);
 
-  // ✅ 画像（1枚目）を「表示前に」高画質化して使う
-  const mainImage: string | null = useMemo(() => {
-    const raw: string | null = product?.image_urls?.[0] ?? null;
-    if (!raw) return null;
+  // ✅ 全画像を「表示前に」高画質化して使う（既存ロジックは触らない）
+  const displayImages: DisplayImage[] = useMemo(() => {
+    const raws: string[] = product?.image_urls ?? [];
+    if (raws.length === 0) return [];
+
     const source: string = product?.source ?? "unknown";
-    return formatImageUrlForDisplay(raw, source);
+    return raws.map((raw: string) => ({
+      raw,
+      hi: formatImageUrlForDisplay(raw, source),
+    }));
   }, [product]);
 
-  // ✅ description を「安全にテキスト化して」読みやすく整形する
+  // ✅ メイン画像の src を決める（壊れてたら元URLへ）
+  const getMainSrc = (idx: number): string | null => {
+    if (displayImages.length === 0) return null;
+
+    const safeIndex: number = idx >= 0 && idx < displayImages.length ? idx : 0;
+    const isBroken: boolean = brokenImageIndexes[safeIndex] === true;
+
+    return isBroken
+      ? (displayImages[safeIndex]?.raw ?? null)
+      : (displayImages[safeIndex]?.hi ?? null);
+  };
+
+  // ✅ description 整形（既存維持）
   const formattedDescription: string | null = useMemo(() => {
     const source: string = product?.source ?? "unknown";
     return formatDescription(product?.description ?? null, source);
   }, [product]);
 
+  // ✅ 横スワイプ（スクロール）で index を更新する
+  const handleCarouselScroll = (): void => {
+    if (!carouselRef.current) return;
+
+    // ✅ スクロール中に何回も setState しない（1フレーム1回）
+    if (rafIdRef.current !== null) return;
+
+    rafIdRef.current = requestAnimationFrame(() => {
+      rafIdRef.current = null;
+      if (!carouselRef.current) return;
+
+      const width: number = carouselRef.current.clientWidth;
+      if (width <= 0) return;
+
+      const left: number = carouselRef.current.scrollLeft;
+      const nextIndex: number = Math.round(left / width);
+
+      const clamped: number =
+        nextIndex < 0
+          ? 0
+          : nextIndex >= displayImages.length
+            ? displayImages.length - 1
+            : nextIndex;
+
+      setSelectedImageIndex(clamped);
+    });
+  };
+
+  // ✅ サムネを押したら、そのページへ移動
+  const scrollToIndex = (idx: number): void => {
+    if (!carouselRef.current) return;
+
+    const width: number = carouselRef.current.clientWidth;
+    if (width <= 0) return;
+
+    const clamped: number =
+      idx < 0 ? 0 : idx >= displayImages.length ? displayImages.length - 1 : idx;
+
+    setSelectedImageIndex(clamped);
+
+    carouselRef.current.scrollTo({
+      left: clamped * width,
+      behavior: "smooth",
+    });
+  };
+
+  // ✅ PC：マウスで「掴んでドラッグ」できるようにする
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>): void => {
+    // ✅ マウスのときだけ有効（スマホは素のスワイプでOK）
+    if (e.pointerType !== "mouse") return;
+    if (!carouselRef.current) return;
+
+    // ✅ 画像を掴んで外に出る挙動を防ぐ
+    e.preventDefault();
+
+    isPointerDownRef.current = true;
+    startXRef.current = e.clientX;
+    startScrollLeftRef.current = carouselRef.current.scrollLeft;
+
+    // ✅ ここでキャプチャ（ドラッグ中に要素外に出ても追従）
+    carouselRef.current.setPointerCapture(e.pointerId);
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>): void => {
+    if (e.pointerType !== "mouse") return;
+    if (!carouselRef.current) return;
+    if (!isPointerDownRef.current) return;
+
+    e.preventDefault();
+
+    const dx: number = e.clientX - startXRef.current;
+    // ✅ 右へドラッグしたら左へ戻る、左へドラッグしたら右へ進む
+    carouselRef.current.scrollLeft = startScrollLeftRef.current - dx;
+  };
+
+  const endPointerDrag = (e: React.PointerEvent<HTMLDivElement>): void => {
+    if (e.pointerType !== "mouse") return;
+    if (!carouselRef.current) return;
+
+    // ✅ 掴み状態解除
+    isPointerDownRef.current = false;
+
+    // ✅ キャプチャ解除
+    try {
+      carouselRef.current.releasePointerCapture(e.pointerId);
+    } catch {
+      // ✅ releaseできないケースがあっても落とさない
+    }
+  };
+
   // ✅ ローディング
   if (loading) {
     return (
       <AppFrame>
-        {/* ✅ PageHeader 側に onBack を追加済みなら、ここで戻るが効く */}
         <PageHeader title="" onBack={handleBack} />
         <main className="flex-1 overflow-y-auto no-scrollbar px-4 pt-4 pb-6">
           <Card>
@@ -115,31 +256,116 @@ export default function ProductDetailClient({ externalProductId }: Props) {
     );
   }
 
-  // ✅ 成功（既存の表示をほぼそのまま）
+  // ✅ 成功
   return (
     <AppFrame>
       <PageHeader title="" onBack={handleBack} />
+
+      {/* ✅ 縦スクロールは main だけ（二重スクロールを増やさない） */}
       <main className="flex-1 overflow-y-auto no-scrollbar px-4 pt-4 pb-6">
         <Card>
-          {/* 画像 */}
+          {/* =========================
+              メイン画像：横スワイプ（ページング）
+              ========================= */}
           <div className="rounded-2xl overflow-hidden bg-gray-100">
             <div className="relative aspect-square">
-              {mainImage ? (
-                <Image
-                  src={mainImage}
-                  alt={product.product_name}
-                  fill
-                  className="object-cover"
-                  // 外部画像で next.config 設定が無いと落ちることがあるので回避
-                  unoptimized
-                />
+              {displayImages.length > 0 ? (
+                <div
+                  ref={carouselRef}
+                  onScroll={handleCarouselScroll}
+                  // ✅ PCマウスドラッグ対応
+                  onPointerDown={handlePointerDown}
+                  onPointerMove={handlePointerMove}
+                  onPointerUp={endPointerDrag}
+                  onPointerCancel={endPointerDrag}
+                  className={[
+                    "absolute inset-0 flex overflow-x-auto",
+                    "snap-x snap-mandatory",
+                    "no-scrollbar",
+                    // ✅ PCで「掴んで動かす」感じのカーソル
+                    "cursor-grab active:cursor-grabbing",
+                    // ✅ 文字選択やドラッグっぽさを減らす
+                    "select-none",
+                  ].join(" ")}
+                >
+                  {displayImages.map((img: DisplayImage, idx: number) => {
+                    const isBroken: boolean = brokenImageIndexes[idx] === true;
+                    const src: string = isBroken ? img.raw : img.hi;
+
+                    return (
+                      <div
+                        key={`${img.raw}-${idx}`}
+                        // ✅ 追加：ドラッグで外に出ないようにする
+                        onDragStart={(e) => e.preventDefault()}
+                        className="relative aspect-square w-full shrink-0 snap-center select-none"
+                      >
+                        <Image
+                          src={src}
+                          alt={product.product_name}
+                          fill
+                          className="object-cover select-none"
+                          unoptimized
+                          // ✅ 追加：画像そのものをドラッグ不可にする
+                          draggable={false}
+                          // ✅ 追加：Chrome/Safariで画像が掴めるのを抑止
+                          style={{ WebkitUserDrag: "none", userSelect: "none" } as CSSProperties}
+                          onError={() => {
+                            // ✅ 高画質が失敗したら、そのindexだけ元URLへ戻す
+                            setBrokenImageIndexes((prev: Record<number, boolean>) => ({
+                              ...prev,
+                              [idx]: true,
+                            }));
+                          }}
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
               ) : (
-                <div className="h-full w-full flex items-center justify-center text-sm text-gray-400">
+                <div className="absolute inset-0 flex items-center justify-center text-sm text-gray-400">
                   画像なし
                 </div>
               )}
             </div>
           </div>
+
+          {/* ✅ サムネ一覧（残す） */}
+          {/* ✅ 404を減らすため、サムネは raw を基本にする（高画質URLはメインでだけ試す） */}
+          {displayImages.length > 1 ? (
+            <div className="mt-3 -mx-1 overflow-x-auto no-scrollbar">
+              <div className="flex gap-2 px-1">
+                {displayImages.map((img: DisplayImage, idx: number) => {
+                  const isSelected: boolean = idx === selectedImageIndex;
+
+                  return (
+                    <button
+                      key={`${img.raw}-thumb-${idx}`}
+                      type="button"
+                      onClick={() => scrollToIndex(idx)}
+                      className={[
+                        "shrink-0 rounded-xl overflow-hidden",
+                        isSelected ? "ring-2 ring-purple-500" : "ring-1 ring-gray-200",
+                      ].join(" ")}
+                      aria-label={`画像を表示 ${idx + 1}`}
+                    >
+                      <div className="relative h-16 w-16 bg-gray-100">
+                        <Image
+                          // ✅ サムネは raw を使う（ここで高画質URLを叩かないので404が減る）
+                          src={img.raw}
+                          alt={`${product.product_name} サムネ ${idx + 1}`}
+                          fill
+                          className="object-cover select-none"
+                          unoptimized
+                          draggable={false}
+                          style={{ WebkitUserDrag: "none", userSelect: "none" } as CSSProperties}
+                        />
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
 
           {/* テキスト */}
           <div className="mt-4 space-y-2">
@@ -153,14 +379,14 @@ export default function ProductDetailClient({ externalProductId }: Props) {
               ¥{product.price_yen.toLocaleString()}
             </p>
 
-            {/* ✅ Keepフォーム（画像URLも高画質版を渡す） */}
+            {/* ✅ Keepフォーム：今表示しているメイン画像URLを渡す（高画質→失敗なら元URL） */}
             <KeepForm
               source={product.source}
               external_product_id={product.external_product_id}
               product_name={product.product_name}
               price_yen={product.price_yen}
               product_url={product.product_url}
-              image_url={mainImage}
+              image_url={getMainSrc(selectedImageIndex)}
               shop_name={product.shop_name}
             />
 
