@@ -20,7 +20,7 @@ import { useEffect, useState } from "react";
 import AppFrame from "@/components/ui/AppFrame";
 import BottomTab from "@/components/ui/BottomTab";
 import Card from "@/components/ui/Card";
-import LogoutButton from "@/components/ui/LogoutButton";
+import HeaderRightActions from "@/components/ui/HeaderRightActions";
 import PageHeader from "@/components/ui/PageHeader";
 import { formatYen } from "@/utils/format";
 
@@ -79,7 +79,7 @@ export default function HistoryPage() {
   return (
     <AppFrame>
       <div className="flex h-full flex-col">
-        <PageHeader title="守った履歴" rightSlot={<LogoutButton />} />
+        <PageHeader title="守った履歴" rightSlot={<HeaderRightActions />} />
 
         <main className="flex-1 overflow-y-auto no-scrollbar px-4 py-4">
           <div className="space-y-4">

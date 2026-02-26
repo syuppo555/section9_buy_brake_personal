@@ -13,8 +13,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AppFrame from "@/components/ui/AppFrame";
 import BottomTab from "@/components/ui/BottomTab";
 import Card from "@/components/ui/Card";
+import HeaderRightActions from "@/components/ui/HeaderRightActions";
 import IconButton from "@/components/ui/IconButton";
-import LogoutButton from "@/components/ui/LogoutButton"; // ✅ 追加
 import PageHeader from "@/components/ui/PageHeader";
 import TextInput from "@/components/ui/TextInput";
 
@@ -287,7 +287,7 @@ export default function ProductsPage() {
       <div className="flex flex-col h-full overflow-hidden">
         {/* ヘッダー固定 */}
         <div className="shrink-0">
-          <PageHeader title="商品検索" rightSlot={<LogoutButton />} />
+          <PageHeader title="商品検索" rightSlot={<HeaderRightActions />} />
         </div>
 
         {/* 検索エリア固定（stickyにしない） */}
