@@ -107,7 +107,8 @@ export default function KeepForm(props: KeepFormProps) {
   };
 
   return (
-    <div className="mt-6 space-y-3">
+    // ✅ 改善：上の余白を少し減らして「遷移直後に見切れ」リスクを下げる
+    <div className="mt-4 space-y-3">
       <p className="text-xs text-gray-600">キープする理由を入力してください</p>
 
       <textarea
@@ -115,7 +116,8 @@ export default function KeepForm(props: KeepFormProps) {
         placeholder="例：これは私の新しいPCのためのものです"
         value={reason}
         onChange={(e) => setReason(e.target.value)}
-        rows={3}
+        // ✅ 改善：2行分にする（3〜4行見える問題を解消）
+        rows={2}
         disabled={loading || isKeepingThis} // ✅ Keep中や確認中は入力も止める
       />
 
