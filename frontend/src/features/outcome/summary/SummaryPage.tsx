@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import AppFrame from "@/components/ui/AppFrame";
 import BottomTab from "@/components/ui/BottomTab";
 import Card from "@/components/ui/Card";
-import LogoutButton from "@/components/ui/LogoutButton";
+import HeaderRightActions from "@/components/ui/HeaderRightActions";
 import PageHeader from "@/components/ui/PageHeader";
 import PrimaryButton from "@/components/ui/PrimaryButton";
 
@@ -79,7 +79,7 @@ export const OutcomeSummaryPage = () => {
 
   return (
     <AppFrame>
-      <PageHeader title="節約統計" rightSlot={<LogoutButton />} />
+      <PageHeader title="節約統計" rightSlot={<HeaderRightActions />} />
 
       <main className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
         {/* サマリーカード */}
