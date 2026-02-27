@@ -11,9 +11,9 @@ import type { KeepDurationHours, MeResponse } from "@/types/user";
 type Props = {
   user: MeResponse;
   saving: boolean;
-  message: string | null;
+  message: { type: "success" | "error"; text: string } | null;
   onKeepDurationChangeAction: (hours: KeepDurationHours) => Promise<void>;
-  onPasswordChangeAction: (password: string) => Promise<void>;
+  onPasswordChangeAction: (password: string) => Promise<boolean>;
 };
 
 const KEEP_DURATION_OPTIONS: Array<{ label: string; value: string }> = [
@@ -55,9 +55,24 @@ export default function SettingsForm({
 
   const [newPassword, setNewPassword] = useState("");
 
+  const handlePasswordSubmit = async () => {
+    const success = await onPasswordChangeAction(newPassword);
+    if (success) {
+      setNewPassword("");
+    }
+  };
+
   return (
     <div className="space-y-6">
-      {message && <div className="text-sm text-green-600 font-medium">{message}</div>}
+      {message && (
+        <div
+          className={`text-sm font-medium px-3 py-2 rounded-lg ${
+            message.type === "success" ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"
+          }`}
+        >
+          {message.text}
+        </div>
+      )}
 
       {/* メール */}
       <div className="space-y-1">
@@ -84,7 +99,7 @@ export default function SettingsForm({
           disabled={saving}
           onClick={() => onKeepDurationChangeAction(toKeepDurationHours(selectedDuration))}
         >
-          保存
+          {saving ? "保存中..." : "保存"}
         </PrimaryButton>
       </div>
 
@@ -98,8 +113,8 @@ export default function SettingsForm({
           onChange={(e) => setNewPassword(e.target.value)}
         />
 
-        <PrimaryButton onClick={() => onPasswordChangeAction(newPassword)} disabled={!newPassword}>
-          パスワード変更
+        <PrimaryButton onClick={handlePasswordSubmit} disabled={!newPassword || saving}>
+          {saving ? "処理中..." : "パスワード変更"}
         </PrimaryButton>
       </div>
     </div>
