@@ -15,7 +15,7 @@
  *   変更に強く、初心者でも追いやすい構造になります。
  */
 
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 
 import AppFrame from "@/components/ui/AppFrame";
 import BottomTab from "@/components/ui/BottomTab";
@@ -25,11 +25,29 @@ import PageHeader from "@/components/ui/PageHeader";
 import { formatYen } from "@/utils/format";
 
 import { AuthContext } from "@/auth/AuthProvider";
-import { getStatsHistory, StatsHistoryResponse } from "@/features/outcome/api/getStatsHistory";
+import {
+  getStatsHistory,
+  StatsHistoryResponse,
+  type HistorySeriesItem,
+} from "@/features/outcome/api/getStatsHistory";
+import { getStatsWeekly, type StatsWeeklyResponse } from "@/features/outcome/api/getStatsWeekly";
 import HistoryLineChart from "@/features/outcome/history/components/HistoryLineChart";
-import { useContext } from "react";
 
 type Period = "weekly" | "monthly";
+
+// ✅ weekly.items（7日分）→ HistoryLineChart 用の累計 series に変換
+function weeklyToCumSeries(weekly: StatsWeeklyResponse): HistorySeriesItem[] {
+  const items = [...weekly.items].sort((a, b) => a.day.localeCompare(b.day));
+
+  let cum = 0;
+  return items.map((it) => {
+    cum += it.deleted_amount_yen ?? 0;
+    return {
+      period_start: it.day, // "YYYY-MM-DD"
+      deleted_amount_cum_yen: cum,
+    };
+  });
+}
 
 export default function HistoryPage() {
   // 週次／月次の切替状態（Figmaには無いが、右上に控えめに追加）
@@ -37,6 +55,9 @@ export default function HistoryPage() {
 
   // APIから取得した履歴データ
   const [history, setHistory] = useState<StatsHistoryResponse | null>(null);
+
+  // 折れ線グラフに渡す series（週次は /stats/weekly から作る）
+  const [lineSeries, setLineSeries] = useState<HistorySeriesItem[]>([]);
 
   // 読み込み中・エラー表示（通信失敗でも画面を落とさないため）
   const [loading, setLoading] = useState(false);
@@ -55,11 +76,24 @@ export default function HistoryPage() {
 
     async function load() {
       setLoading(true);
+      // ✅ ここに追加（古い折れ線データを一旦クリア）
+      if (!cancelled) setLineSeries([]);
       setError(null);
 
       try {
-        const data = await getStatsHistory(period, 10);
-        if (!cancelled) setHistory(data);
+        // ① 最近リリース一覧はこれまで通り /stats/history で取得
+        const historyData = await getStatsHistory(period, 10);
+        if (!cancelled) setHistory(historyData);
+
+        // ② 折れ線だけ、週次は /stats/weekly から「7日分の累計」に変換する
+        if (period === "weekly") {
+          const weekly = await getStatsWeekly();
+          const series = weeklyToCumSeries(weekly);
+          if (!cancelled) setLineSeries(series);
+        } else {
+          // monthly は従来の history.series をそのまま使う
+          if (!cancelled) setLineSeries(historyData.series);
+        }
       } catch (e) {
         console.error(e);
         if (!cancelled) setError("履歴の取得に失敗しました");
@@ -146,14 +180,14 @@ export default function HistoryPage() {
                     </div>
                   )}
 
-                  {!loading && !error && history && history.series.length === 0 && (
+                  {!loading && !error && lineSeries.length === 0 && (
                     <div className="h-44 w-full flex items-center justify-center text-xs text-gray-400">
                       まだ履歴がありません
                     </div>
                   )}
 
-                  {!loading && !error && history && history.series.length > 0 && (
-                    <HistoryLineChart series={history.series} />
+                  {!loading && !error && lineSeries.length > 0 && (
+                    <HistoryLineChart series={lineSeries} />
                   )}
                 </div>
 
