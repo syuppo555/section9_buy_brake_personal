@@ -3,6 +3,10 @@
 **Buy Brake** は、  
 衝動買いを防ぐための「購入前クールダウン」アプリです。
 
+<p align="center">
+  <img src="docs/screenshots/top.png" width="300">
+</p>
+
 ネット通販では、  
 「欲しい」と思った瞬間に購入してしまうことがあります。
 
